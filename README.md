@@ -67,6 +67,18 @@ When Claude changes a file you have open, the view updates immediately. If you a
 
 To give Claude feedback, add comments on the canvas. The **Open comments** panel below the Explorer lists every unresolved comment. Then ask Claude to *"check my comments in Specsight"*: the skill runs `feedback`, which prints the open comments and a diff of the files you changed since Claude last read them.
 
+## Desktop app (Linux, experimental)
+
+Specsight can also run as an Electron window instead of in the browser. It uses the same file server and UI; each project folder gets its own window.
+
+```bash
+npm run build && npm run desktop                      # opens the last project, or asks for a folder
+npm run desktop -- --dir /path/to/project/.specsight  # open a specific project
+npm run dist                                          # release/Specsight-<version>.AppImage and .deb
+```
+
+**File → Open Project…** (Ctrl+O) and **Open Recent** switch projects. The server still writes `.runtime.json`, so the skill can find it. If the skill's own server is already running for the same folder, the two servers run side by side on different ports.
+
 ## Developing Specsight
 
 ```bash

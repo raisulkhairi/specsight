@@ -8,7 +8,7 @@
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import express from 'express'
 import { createServer } from 'node:http'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { createFileStore } from '../server/files.ts'
 import { createApp } from '../server/app.ts'
@@ -18,6 +18,23 @@ import { ensureDir, listenFree, parseArgs, removeRuntime, writeRuntime, DEFAULT_
 const ROOT = app.getAppPath()
 const DIST = join(ROOT, 'dist')
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }
+
+const ICON = join(ROOT, 'build', 'icon.png')
+
+/** Recently opened `.specsight/` folders, newest first, kept in the app's user-data folder. */
+const RECENT_FILE = join(app.getPath('userData'), 'recent-projects.json')
+const RECENT_MAX = 8
+function loadRecent(): string[] {
+  try {
+    const list = JSON.parse(readFileSync(RECENT_FILE, 'utf8')) as unknown
+    return Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string' && existsSync(p)).slice(0, RECENT_MAX) : []
+  } catch { return [] }
+}
+function rememberRecent(dir: string) {
+  const list = [dir, ...loadRecent().filter((p) => p !== dir)].slice(0, RECENT_MAX)
+  try { writeFileSync(RECENT_FILE, JSON.stringify(list, null, 2) + '\n') } catch { /* not critical */ }
+  buildMenu()
+}
 
 type Project = { dir: string; port: number; windows: Set<BrowserWindow>; stop: () => void }
 const projects = new Map<string, Project>()
@@ -47,7 +64,7 @@ async function openProject(dir: string): Promise<void> {
   const { port } = project
 
   const win = new BrowserWindow({
-    width: 1440, height: 900, title: `Specsight — ${basename(dirname(dir))}`, backgroundColor: '#0b0d12',
+    width: 1440, height: 900, icon: ICON, title: `Specsight — ${basename(dirname(dir))}`, backgroundColor: '#0b0d12',
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   })
   const proj = project
@@ -70,6 +87,7 @@ async function openProject(dir: string): Promise<void> {
     if (!stay) e.preventDefault()
   })
   await win.loadURL(`http://127.0.0.1:${port}/`)
+  rememberRecent(dir)
 }
 
 /** `<project>/.specsight` from a folder picked in the dialog. */
@@ -86,9 +104,11 @@ async function open(dir: string | null) {
 }
 
 function buildMenu() {
+  const recent = loadRecent()
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'File', submenu: [
       { label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: () => { void pickProject().then(open) } },
+      { label: 'Open Recent', enabled: recent.length > 0, submenu: recent.map((dir) => ({ label: `${basename(dirname(dir))}  —  ${dirname(dir)}`, click: () => { void open(dir) } })) },
       { type: 'separator' },
       { role: 'quit' },
     ] },
@@ -110,6 +130,7 @@ void app.whenReady().then(async () => {
   buildMenu()
   const argv = process.argv.slice(app.isPackaged ? 1 : 2)
   const hasDir = argv.some((a) => a === '--dir' || a.startsWith('--dir=')) || !!process.env.SPECSIGHT_DIR
-  await open(hasDir ? parseArgs(argv, process.env, process.cwd()).dir : await pickProject())
+  // no argument: reopen the last project, or ask when there is none
+  await open(hasDir ? parseArgs(argv, process.env, process.cwd()).dir : loadRecent()[0] ?? await pickProject())
   if (projects.size === 0) app.quit()
 })

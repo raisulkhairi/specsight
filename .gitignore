@@ -26,3 +26,4 @@ dist-ssr
 .env
 
 dist-desktop
+release
