@@ -100,6 +100,12 @@ npm run check -- --dir /path/to/project/.specsight    # check all files
 
 App: `desktop/` (Electron main process and terminal). UI: `src/`. File server inside the app: `server/` (Express, `127.0.0.1` only). File formats: `src/lib/canvasFile.ts` and `src/lib/docMarkdown.ts`. Skill: `skills/specsight/`.
 
+### Contributing
+
+1. Branch from `main` (`feat/...`, `fix/...`, `docs/...`).
+2. Run `npm run typecheck && npm test` before pushing.
+3. Open a pull request. Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat(comments): ...`).
+
 ## Features
 - **Explorer**: a tree of the `.specsight/` folder on the left (VS Code style). Folders in the Explorer are folders on disk. Add folders, **Editor** files (`*.canvas.json`), and **Doc** files (`*.md`, rich text with a formatting toolbar; saved as Markdown) via the header buttons or right-click / ⋯. Rename, delete, and drag & drop move files on disk; embeds and links in other files are updated too. URL `#/f/<path>`. Logic in `src/lib/pathTree.ts` and `server/files.ts`
 - **Embed elements in Docs** (PRDs, specs, READMEs): the **Embed** button in the Doc toolbar opens a picker of elements from Editor files in the same project (API contracts, ERDs, folder structures, sequences, swimlanes, frames, code blocks, … or the whole canvas) with a preview. In the Editor, select an element → *Copy embed code* icon → paste into a Doc. Embeds are stored as ```` ```embed ```` blocks (`doc:` canvas file path + `node:`) and **do not copy the content**: the Doc preview always renders the latest version, so Editor changes show up in the Doc immediately. API contracts render as HTML cards (text is copyable), other elements as vector SVG (the same renderer as Export). *Open in Editor* opens the source file and highlights the element; embeds whose element was deleted are marked *broken* and counted in the Doc footer. Logic in `src/lib/embed.ts`
