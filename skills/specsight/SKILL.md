@@ -1,6 +1,6 @@
 ---
 name: specsight
-description: Show this project's flows, flowcharts, feature flows, sequence diagrams, ERDs/database schemas, API contracts, PRDs, specs, or design system visually in Specsight (a desktop app with a canvas + Doc editor). Use when the developer asks to create/update such diagrams or documents, asks to "show it in Specsight", or asks Claude to read the comments/edits they made in Specsight. Also use for any request to document the project, a module, or a feature, in any language (e.g. "buatkan dokumentasi"), when the project root has a .specsight/ folder, even if Specsight is not mentioned.
+description: Show this project's flows, flowcharts, feature flows, sequence diagrams, ERDs/database schemas, API contracts, PRDs, specs, or design system visually in Specsight (a desktop app with a canvas + Doc editor). Use when the developer asks to create/update such diagrams or documents, asks to "show it in Specsight", or asks Claude to read the comments/edits they made in Specsight. Also use for any request to document the project, a module, or a feature, in any language (e.g. "buatkan dokumentasi"), when the project root has a .specsight/ folder, even if Specsight is not mentioned. Also use to create, rename, move or delete folders and files in a project that has nothing but .specsight/, or from the Specsight app's terminal (e.g. "buat folder API").
 ---
 
 # Specsight
@@ -16,6 +16,10 @@ Specsight shows the files in the `.specsight/` folder (at the project root) as c
 ## Where documentation goes
 
 In a project with a `.specsight/` folder, a request to document something means writing it in `.specsight/`: the app shows nothing outside that folder, so files in `docs/` or elsewhere never appear. Write outside it only when the developer names another location or asks for a file that belongs there (such as the repository's `README.md`).
+
+## Folders and files
+
+When the project root holds nothing but `.specsight/` (a project that starts from an empty folder), or you run in the app's terminal, "create a folder `API`" means `.specsight/API/`: a folder next to `.specsight/` never appears in the app. The same goes for renaming, moving and deleting. Create it outside only when the developer asks for source code or names a location outside `.specsight/`.
 
 ## Steps
 

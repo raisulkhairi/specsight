@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Claude Code `UserPromptSubmit` hook: adds the elements selected in the Specsight app to the prompt, so Claude
-// does not have to read the whole canvas. Only speaks in the app's terminal (SPECSIGHT_FOCUS_DIR). Never fails.
+// Claude Code `UserPromptSubmit` hook: tells Claude it runs inside the Specsight app, and adds the elements selected
+// there to the prompt, so it does not have to read the whole canvas. Only speaks in the app's terminal
+// (SPECSIGHT_FOCUS_DIR). Never fails.
 import { readFileSync, realpathSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +12,9 @@ const MAX_DATA = 2000
 const DATA_BUDGET = 6000
 /** Claude Code cuts hook output at about 10,000 characters */
 const MAX_OUTPUT = 9000
+
+/** Without this, a request like "create a folder API" in an empty project makes one the app never shows. */
+const TERMINAL_NOTE = 'This terminal is inside the Specsight app. A request to create, rename, move or delete a folder, file, doc or diagram without a path means inside .specsight/ (what the app shows). Work outside it only when the developer asks for source code or names a location outside it.'
 
 /** First and last line (1-based) of each element of the top-level `nodes` / `edges` arrays of valid JSON text. */
 export function elementLines(text) {
@@ -156,6 +160,6 @@ function shadowed(root) {
 }
 
 if (direct() && process.env.SPECSIGHT_FOCUS_DIR && !shadowed(process.env.CLAUDE_PROJECT_DIR)) {
-  const out = focusContext(process.env.SPECSIGHT_FOCUS_DIR)
-  if (out) process.stdout.write(`${out}\n`)
+  const focus = focusContext(process.env.SPECSIGHT_FOCUS_DIR)
+  process.stdout.write(`${[TERMINAL_NOTE, focus].filter(Boolean).join('\n\n')}\n`)
 }
