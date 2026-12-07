@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["server", "shared"]
+  "include": ["server", "shared", "desktop"]
 }

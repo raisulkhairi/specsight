@@ -13,7 +13,9 @@
     "preview": "vite preview",
     "typecheck": "tsc -b && tsc -p tsconfig.server.json && tsc -p tsconfig.scripts.json",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:desktop": "esbuild desktop/main.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-desktop/main.cjs --log-level=warning",
+    "desktop": "npm run build:desktop && electron ."
   },
   "dependencies": {
     "@codemirror/lang-cpp": "6.0.3",
@@ -59,11 +61,14 @@
     "@types/turndown": "5.0.6",
     "@vitejs/plugin-react": "^6.1.2",
     "concurrently": "9.2.5",
+    "electron": "45.6.1",
+    "esbuild": "0.28.2",
     "oxlint": "^1.89.0",
     "tailwindcss": "4.3.4",
     "tsx": "4.23.15",
     "typescript": "~7.0.2",
     "vite": "^8.3.5",
     "vitest": "5.1.0"
-  }
+  },
+  "main": "dist-desktop/main.cjs"
 }
