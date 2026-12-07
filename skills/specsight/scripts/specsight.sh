@@ -11,7 +11,7 @@
 set -euo pipefail
 
 # App version that matches this skill. Bump it together with a new tag on release.
-VERSION="v0.6.0"
+VERSION="v0.6.1"
 REPO="${SPECSIGHT_REPO:-https://github.com/raisulkhairi/specsight.git}"
 REF="${SPECSIGHT_REF:-$VERSION}"
 HOME_DIR="${SPECSIGHT_HOME:-$HOME/.specsight}"
