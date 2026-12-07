@@ -5,7 +5,7 @@
  *   npm run desktop                       # asks which project folder to open
  *   npm run desktop -- --dir <project>/.specsight
  */
-import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
+import { app, BaseWindow, dialog, Menu, shell, WebContentsView } from 'electron'
 import express from 'express'
 import { createServer } from 'node:http'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -13,6 +13,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { createFileStore } from '../server/files.ts'
 import { createApp } from '../server/app.ts'
 import { watchDir } from '../server/watch.ts'
+import { attachTerminalPanel, type TerminalPanel } from './terminal/panel.ts'
 import { ensureDir, listenFree, parseArgs, removeRuntime, writeRuntime, DEFAULT_PORT, RUNTIME_FILE } from '../server/boot.ts'
 
 const ROOT = app.getAppPath()
@@ -41,8 +42,10 @@ function rememberRecent(dir: string) {
   buildMenu()
 }
 
-type Project = { dir: string; port: number; windows: Set<BrowserWindow>; stop: () => void }
+type Project = { dir: string; port: number; windows: Set<BaseWindow>; stop: () => void }
 const projects = new Map<string, Project>()
+/** What each window shows, for the menu. */
+const views = new Map<BaseWindow, { editor: WebContentsView; panel: TerminalPanel }>()
 
 /** Port of a Specsight server that already serves this folder (e.g. started by the Claude Code skill), or null. */
 async function findRunning(dir: string): Promise<number | null> {
@@ -80,33 +83,53 @@ async function openProject(dir: string): Promise<void> {
   }
   const { port } = project
 
-  const win = new BrowserWindow({
-    width: 1440, height: 900, icon: ICON, title: `Specsight — ${basename(dirname(dir))}`, backgroundColor: '#0b0d12',
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
-  })
+  const win = new BaseWindow({ width: 1440, height: 900, icon: ICON, title: `Specsight — ${basename(dirname(dir))}`, backgroundColor: '#0b0d12' })
+  // two views side by side: the editor (no preload) and the terminal panel
+  const editor = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } })
+  win.contentView.addChildView(editor)
+  const panel = attachTerminalPanel(win, editor, dirname(dir), join(ROOT, 'dist-desktop', 'terminal'))
+  views.set(win, { editor, panel })
   const proj = project
   proj.windows.add(win)
   win.on('closed', () => {
     proj.windows.delete(win)
+    views.delete(win)
     if (proj.windows.size > 0) return
     setTimeout(() => {
       if (proj.windows.size === 0 && projects.get(dir) === proj) { proj.stop(); projects.delete(dir) }
     }, FLUSH_MS)
   })
   // links to other sites open in the system browser, not in this window
-  win.webContents.setWindowOpenHandler(({ url }) => { void shell.openExternal(url); return { action: 'deny' } })
-  win.webContents.on('will-navigate', (e, url) => {
+  editor.webContents.setWindowOpenHandler(({ url }) => { void shell.openExternal(url); return { action: 'deny' } })
+  editor.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith(`http://127.0.0.1:${port}`) && !url.startsWith(`http://localhost:${port}`)) { e.preventDefault(); void shell.openExternal(url) }
   })
   // the UI asks for confirmation on unload when it has unsaved edits (Workspace.tsx); Electron needs this handler to show it
-  win.webContents.on('will-prevent-unload', (e) => {
+  editor.webContents.on('will-prevent-unload', (e) => {
     const stay = dialog.showMessageBoxSync(win, {
       type: 'warning', buttons: ['Close anyway', 'Cancel'], defaultId: 1, cancelId: 1, message: 'You have unsaved edits.',
       detail: 'They were saved just now where possible. Close this window anyway?',
     }) === 1
     if (!stay) e.preventDefault()
   })
-  await win.loadURL(`http://127.0.0.1:${port}/`)
+  // a BaseWindow does not run its views' `beforeunload`: close the editor first, and the window once it is gone
+  let approved = false
+  win.on('close', (e) => {
+    if (approved) return
+    e.preventDefault()
+    if (panel.busy() && dialog.showMessageBoxSync(win, {
+      type: 'warning', buttons: ['Close anyway', 'Cancel'], defaultId: 1, cancelId: 1,
+      message: 'A program is still running in the terminal.', detail: 'Closing this window ends it.',
+    }) !== 0) return
+    editor.webContents.close({ waitForBeforeUnload: true })
+  })
+  editor.webContents.once('destroyed', () => {
+    approved = true
+    panel.dispose()
+    if (!win.isDestroyed()) win.destroy()
+  })
+  await editor.webContents.loadURL(`http://127.0.0.1:${port}/`)
+  editor.webContents.focus()
   rememberRecent(dir)
 }
 
@@ -125,6 +148,8 @@ async function open(dir: string | null) {
 
 function buildMenu() {
   const recent = loadRecent()
+  const current = () => { const win = BaseWindow.getFocusedWindow(); return win ? views.get(win) : undefined }
+  const zoom = (step: number | null) => { const wc = current()?.editor.webContents; if (wc) wc.setZoomLevel(step === null ? 0 : wc.getZoomLevel() + step) }
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'File', submenu: [
       { label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: () => { void pickProject().then(open) } },
@@ -133,7 +158,17 @@ function buildMenu() {
       { role: 'quit' },
     ] },
     { role: 'editMenu' },
-    { role: 'viewMenu' },
+    // the `viewMenu` role only works with a BrowserWindow
+    { label: 'View', submenu: [
+      { label: 'Terminal', accelerator: 'CmdOrCtrl+`', click: () => current()?.panel.toggle() },
+      { type: 'separator' },
+      { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => current()?.editor.webContents.reload() },
+      { label: 'Developer Tools', accelerator: 'CmdOrCtrl+Shift+I', click: () => current()?.editor.webContents.toggleDevTools() },
+      { type: 'separator' },
+      { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: () => zoom(null) },
+      { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', click: () => zoom(0.5) },
+      { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: () => zoom(-0.5) },
+    ] },
     { role: 'windowMenu' },
   ]))
 }
@@ -158,7 +193,7 @@ function dirFromArgs(argv: string[], cwd = process.cwd()): string | null {
 }
 
 function focusAny() {
-  const win = BrowserWindow.getAllWindows()[0]
+  const win = BaseWindow.getAllWindows()[0]
   if (!win) return
   if (win.isMinimized()) win.restore()
   win.focus()

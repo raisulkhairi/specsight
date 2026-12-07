@@ -44,4 +44,15 @@ describe('startSession', () => {
     const s = started(startSession({ ...base, cols: 0, rows: 0 }))
     expect(() => { s.resize(0, 0); s.kill(); s.kill(); s.write('x'); s.resize(10, 10) }).not.toThrow()
   })
+  it('kills a shell that ignores the hang-up signal', async () => {
+    let out = ''
+    let session!: Session
+    const exited = new Promise<number>((done) => {
+      session = started(startSession({ ...base, onData: (d) => { out += d }, onExit: done }))
+    })
+    session.write("trap '' HUP; echo RE''ADY\r")
+    while (!out.includes('READY')) await new Promise((r) => setTimeout(r, 50))
+    session.kill()
+    await exited
+  }, 4000)
 })

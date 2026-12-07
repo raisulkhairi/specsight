@@ -24,6 +24,9 @@ export function pickShell(env: NodeJS.ProcessEnv): string {
   return env.SHELL && existsSync(env.SHELL) ? env.SHELL : '/bin/bash'
 }
 
+/** Shorter than the time the app stays up after its last window closes. */
+const KILL_AFTER_MS = 400
+
 const size = (n: number) => (Number.isFinite(n) ? Math.max(1, Math.floor(n)) : 1)
 
 export function startSession({ cwd, env, cols, rows, onData, onExit, load = loadPty }: Options): { session: Session } | { error: string } {
@@ -37,14 +40,21 @@ export function startSession({ cwd, env, cols, rows, onData, onExit, load = load
     return { error: `Could not start the terminal (node-pty): ${(err as Error).message}` }
   }
   let alive = true
+  let exited = false
   pty.onData(onData)
-  pty.onExit(({ exitCode }) => { alive = false; onExit(exitCode) })
+  pty.onExit(({ exitCode }) => { alive = false; exited = true; onExit(exitCode) })
   return {
     session: {
       write: (data) => { if (alive) pty.write(data) },
       resize: (c, r) => { if (alive) try { pty.resize(size(c), size(r)) } catch { /* the shell just exited */ } },
       busy: () => alive && isBusy(pty.process, shell),
-      kill: () => { if (alive) { alive = false; try { pty.kill() } catch { /* already gone */ } } },
+      kill: () => {
+        if (!alive) return
+        alive = false
+        try { pty.kill() } catch { /* already gone */ }
+        // a shell can ignore the hang-up; one still running when the app exits makes node-pty abort the process
+        setTimeout(() => { if (!exited) try { pty.kill('SIGKILL') } catch { /* already gone */ } }, KILL_AFTER_MS)
+      },
     },
   }
 }
