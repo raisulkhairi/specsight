@@ -77,7 +77,9 @@ npm run desktop -- --dir /path/to/project/.specsight  # open a specific project
 npm run dist                                          # release/Specsight-<version>.AppImage and .deb
 ```
 
-**File → Open Project…** (Ctrl+O) and **Open Recent** switch projects. The server still writes `.runtime.json`, so the skill can find it. If the skill's own server is already running for the same folder, the two servers run side by side on different ports.
+**File → Open Project…** (Ctrl+O) and **Open Recent** switch projects. There is one server per folder: if one is already running (for example the skill's), the app uses it; otherwise it starts its own and writes `.runtime.json` so the skill can find it. A window that uses the skill's server stops working if that server is stopped; close and reopen the project.
+
+Starting the app again hands the folder to the running app instead of opening a second copy. The installed `.deb` also handles `specsight://open?dir=<path to an existing .specsight folder>` links. `npm run dist:mac` and `npm run dist:win` are configured but have not been tested, and builds are not code-signed and do not auto-update.
 
 ## Developing Specsight
 

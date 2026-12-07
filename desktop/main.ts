@@ -20,6 +20,11 @@ const DIST = join(ROOT, 'dist')
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }
 
 const ICON = join(ROOT, 'build', 'icon.png')
+/**
+ * How long a server stays up after its last window closes. The UI saves on unload, and the unsaved-edits dialog blocks
+ * this process (and so the server) while it is open: those save requests are only handled afterwards.
+ */
+const FLUSH_MS = 1000
 
 /** Recently opened `.specsight/` folders, newest first, kept in the app's user-data folder. */
 const RECENT_FILE = join(app.getPath('userData'), 'recent-projects.json')
@@ -83,7 +88,10 @@ async function openProject(dir: string): Promise<void> {
   proj.windows.add(win)
   win.on('closed', () => {
     proj.windows.delete(win)
-    if (proj.windows.size === 0) { proj.stop(); projects.delete(dir) }
+    if (proj.windows.size > 0) return
+    setTimeout(() => {
+      if (proj.windows.size === 0 && projects.get(dir) === proj) { proj.stop(); projects.delete(dir) }
+    }, FLUSH_MS)
   })
   // links to other sites open in the system browser, not in this window
   win.webContents.setWindowOpenHandler(({ url }) => { void shell.openExternal(url); return { action: 'deny' } })
@@ -168,7 +176,11 @@ app.on('second-instance', (_e, argv, cwd) => {
 app.on('open-url', (e, url) => { e.preventDefault(); const dir = dirFromArgs([url]); if (dir) void open(dir) })
 
 app.on('window-all-closed', () => app.quit())
-app.on('before-quit', () => { for (const p of projects.values()) p.stop() })
+// `will-quit`, not `before-quit`: it fires only once every window has really closed (the user can still cancel before that)
+app.on('will-quit', (e) => {
+  e.preventDefault()
+  setTimeout(() => { for (const p of projects.values()) p.stop(); app.exit(0) }, FLUSH_MS)
+})
 
 void app.whenReady().then(async () => {
   if (!gotLock) return
