@@ -11,5 +11,6 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["server", "shared", "desktop"]
+  "include": ["server", "shared", "desktop"],
+  "exclude": ["desktop/terminal/page", "desktop/terminal/preload.ts"]
 }

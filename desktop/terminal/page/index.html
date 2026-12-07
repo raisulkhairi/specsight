@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'">
+  <title>Terminal</title>
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <div id="strip">
+    <button id="open" type="button" aria-label="Open terminal" title="Open terminal (Ctrl+`)">&gt;_</button>
+  </div>
+  <div id="panel" hidden>
+    <div id="grip" role="separator" aria-orientation="vertical" aria-label="Resize terminal"></div>
+    <header>
+      <span id="project"></span>
+      <button id="claude" type="button" class="primary">Run Claude</button>
+      <button id="restart" type="button">Restart</button>
+      <button id="close" type="button" aria-label="Hide terminal" title="Hide terminal (Ctrl+`)">✕</button>
+    </header>
+    <div id="term"></div>
+  </div>
+  <script src="page.js"></script>
+</body>
+</html>
