@@ -1,6 +1,6 @@
 ---
 name: specsight
-description: Show this project's flows, flowcharts, feature flows, sequence diagrams, ERDs/database schemas, API contracts, PRDs, specs, or design system visually in Specsight (a desktop app with a canvas + Doc editor). Use when the developer asks to create/update such diagrams or documents, asks to "show it in Specsight", or asks Claude to read the comments/edits they made in Specsight.
+description: Show this project's flows, flowcharts, feature flows, sequence diagrams, ERDs/database schemas, API contracts, PRDs, specs, or design system visually in Specsight (a desktop app with a canvas + Doc editor). Use when the developer asks to create/update such diagrams or documents, asks to "show it in Specsight", or asks Claude to read the comments/edits they made in Specsight. Also use for any request to document the project, a module, or a feature, in any language (e.g. "buatkan dokumentasi"), when the project root has a .specsight/ folder, even if Specsight is not mentioned.
 ---
 
 # Specsight
@@ -12,6 +12,10 @@ Specsight shows the files in the `.specsight/` folder (at the project root) as c
 - How to build commonly requested content: [reference/recipes.md](reference/recipes.md). To document a whole project or module, follow "Document a whole project (audit)" there: the docs exist so the developer can find bugs and broken flows.
 
 `S` below is `scripts/specsight.sh` in this skill's folder (the folder containing this SKILL.md, given as the *base directory* when the skill is loaded). Usually `.claude/skills/specsight/scripts/specsight.sh` in the project, or `~/.claude/skills/specsight/scripts/specsight.sh` when installed globally.
+
+## Where documentation goes
+
+In a project with a `.specsight/` folder, a request to document something means writing it in `.specsight/`: the app shows nothing outside that folder, so files in `docs/` or elsewhere never appear. Write outside it only when the developer names another location or asks for a file that belongs there (such as the repository's `README.md`).
 
 ## Steps
 
