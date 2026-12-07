@@ -115,3 +115,36 @@ it('run directly: silent without SPECSIGHT_FOCUS_DIR, prints with it', () => {
   expect(within.status).toBe(0)
   expect(within.stdout).toContain('Specsight focus')
 })
+
+it('finds elements by the ids the app assigns when the file has none or repeats them', () => {
+  const canvas = JSON.stringify({
+    nodes: [{ id: 'a' }, { id: 'b' }],
+    edges: [{ source: 'a', target: 'b', label: 'first' }, { source: 'a', target: 'b', label: 'second' }],
+  }, null, 2)
+  expect(focusContext(project(canvas, { file: FILE, ids: ['e_a_b'] }))).toMatch(/edge `e_a_b` .*\[first\]/)
+  expect(focusContext(project(canvas, { file: FILE, ids: ['e_a_b_2'] }))).toMatch(/edge `e_a_b_2` .*\[second\]/)
+})
+
+it('includes edge data', () => {
+  const canvas = JSON.stringify({ nodes: [{ id: 'a' }, { id: 'b' }], edges: [{ id: 'r', source: 'a', target: 'b', data: { relation: '1-n' } }] })
+  expect(focusContext(project(canvas, { file: FILE, ids: ['r'] }))).toContain('{"relation":"1-n"}')
+})
+
+it.each([10, 500])('stays within the hook output limit with %i large elements', (count) => {
+  const nodes = Array.from({ length: count }, (_, i) => ({ id: `node-number-${i}`, data: { label: 'L'.repeat(80), code: 'x'.repeat(5000) } }))
+  const out = focusContext(project(JSON.stringify({ nodes, edges: [] }), { file: FILE, ids: nodes.map((n) => n.id) }))
+  expect(out.length).toBeLessThanOrEqual(9000)
+  expect(out).toContain('node-number-0')
+  if (count === 500) expect(out).toMatch(/… and \d+ more/)
+})
+
+it('a copy of the hook stays silent when the project registers its own', () => {
+  const dir = project(CANVAS, { file: FILE, ids: ['valid'] })
+  const root = dirname(dir)
+  const run = () => spawnSync(process.execPath, [SCRIPT], { env: { ...process.env, SPECSIGHT_FOCUS_DIR: dir, CLAUDE_PROJECT_DIR: root }, encoding: 'utf8' }).stdout
+  put(join(root, '.claude/skills/specsight/scripts/focus.mjs'), '')
+  // the project copy is not registered as a hook: this one still has to speak
+  expect(run()).toContain('Specsight focus')
+  put(join(root, '.claude/settings.json'), '{"hooks":{"UserPromptSubmit":[{"hooks":[{"command":"node x/specsight/scripts/focus.mjs"}]}]}}')
+  expect(run()).toBe('')
+})
