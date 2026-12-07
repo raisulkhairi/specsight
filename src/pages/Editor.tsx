@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronDown, FileWarning, Loader2 } from 'lucide-react'
 import { useDocStore } from '../store/useDocStore'
 import { registerFlush } from '../store/useFiles'
 import { Canvas } from '../components/Canvas'
+import { FocusChip } from '../components/FocusChip'
 import { Sidebar } from '../components/Sidebar'
 import { TopBar } from '../components/TopBar'
 import { usePresentation } from '../store/usePresentation'
@@ -116,6 +117,7 @@ function EditorInner({ onOpen }: { onOpen: (path: string) => void }) {
           <Canvas tool={tool} />
           <AutoLayout />
           <Warnings />
+          <FocusChip />
           <PresentationBar />
           {nodes.length === 0 && <EmptyCanvas />}
         </main>

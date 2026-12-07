@@ -39,6 +39,11 @@ export const movePath = (from: string, to: string) => json<{ rewritten: string[]
 export const assetUrl = (name: string) => `/api/assets/${encodeURIComponent(name)}`
 export const putAsset = async (name: string, blob: Blob) => { await ok(await fetch(assetUrl(name), { method: 'PUT', body: blob, headers: { 'content-type': blob.type || 'application/octet-stream' } })) }
 
+/** The canvas selection, for Claude's prompt hook. Losing one is harmless, so errors are ignored. */
+export const putSelection = async (file: string | null, ids: string[]) => {
+  await fetch('/api/selection', { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ file, ids }) }).catch(() => {})
+}
+
 /** File change events (SSE). `onReconnect` is called when the connection recovers, so the caller can resync its state. */
 export function subscribe(onEvent: (e: FileEvent) => void, onReconnect?: () => void): () => void {
   const es = new EventSource('/api/events')
