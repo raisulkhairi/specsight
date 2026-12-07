@@ -43,6 +43,14 @@ Other ways:
 - [skills CLI](https://github.com/vercel-labs/skills): `npx skills add raisulkhairi/specsight --skill specsight -a claude-code` (add `-g` for global).
 - Manual: copy the `skills/specsight/` folder from this repo into `.claude/skills/`.
 
+**Element focus.** Select elements on a canvas, then type a message to Claude Code in the app's terminal: the selected elements (content, connections, line numbers) are added to your message, so you can say "rename this" and Claude doesn't read the whole canvas. It works only with Claude Code in the app's terminal, through a `UserPromptSubmit` hook that `npx specsight-skill` adds to `.claude/settings.json` (in your project or your home folder). With the skills CLI or a manual copy, add the hook yourself:
+
+```json
+{ "hooks": { "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/skills/specsight/scripts/focus.mjs\"" }] }] } }
+```
+
+For a global install, use `$HOME` instead of `$CLAUDE_PROJECT_DIR`.
+
 *Formerly called Specloop (and before that, Syntext).* Older projects with a `.specloop/` or `.syntext/` folder are moved to `.specsight/` automatically the first time the skill runs.
 
 **Requirements:** Claude Code, git, Node.js 20+ (22.20+ for `npx skills`), a bash shell, and a graphical desktop. The app needs g++, make and python3 for its terminal. Tested on Linux only.

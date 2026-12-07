@@ -3,9 +3,10 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
-import { installSkill, parseArgs, skillDest } from './install.mjs'
+import { hookCommand, installHook, installSkill, parseArgs, skillDest } from './install.mjs'
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url))
 const { version } = JSON.parse(readFileSync(here('./package.json'), 'utf8'))
@@ -41,6 +42,11 @@ async function main() {
   const dest = skillDest(scope, process.cwd(), homedir())
   const result = installSkill(SRC, dest)
   console.log(`✓ skill specsight ${version} ${result === 'updated' ? 'updated' : 'installed'} → ${dest}`)
+
+  const settings = join(scope === 'global' ? homedir() : process.cwd(), '.claude/settings.json')
+  const hook = installHook(settings, hookCommand(scope))
+  if (hook === 'added') console.log(`✓ focus hook added → ${settings}`)
+  if (hook === 'invalid') console.error(`specsight: ${settings} was not changed (unexpected format). To get element focus, add this UserPromptSubmit command hook yourself:\n  ${hookCommand(scope)}`)
 
   if (opts.setup) {
     console.log('Setting up the Specsight app (once per machine, ~1 minute the first time) …')

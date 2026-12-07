@@ -1,5 +1,5 @@
-import { chmodSync, cpSync, existsSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 /** Copy the skill folder to dest. The old folder is replaced entirely, so reinstalling = updating. */
 export function installSkill(src, dest) {
@@ -11,6 +11,27 @@ export function installSkill(src, dest) {
 }
 
 export const skillDest = (scope, cwd, home) => join(scope === 'global' ? home : cwd, '.claude/skills/specsight')
+
+export const hookCommand = (scope) =>
+  `node "${scope === 'global' ? '$HOME' : '$CLAUDE_PROJECT_DIR'}/.claude/skills/specsight/scripts/focus.mjs"`
+
+const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Add the element-focus prompt hook to a Claude Code settings file. A file we don't understand is left as it is. */
+export function installHook(settingsPath, command) {
+  let settings = {}
+  if (existsSync(settingsPath)) {
+    try { settings = JSON.parse(readFileSync(settingsPath, 'utf8')) } catch { return 'invalid' }
+  }
+  if (!isObject(settings) || (settings.hooks !== undefined && !isObject(settings.hooks))) return 'invalid'
+  const groups = settings.hooks?.UserPromptSubmit ?? []
+  if (!Array.isArray(groups)) return 'invalid'
+  if (groups.some((g) => g?.hooks?.some?.((h) => h?.command?.includes?.('specsight/scripts/focus.mjs')))) return 'present'
+  settings.hooks = { ...settings.hooks, UserPromptSubmit: [...groups, { hooks: [{ type: 'command', command }] }] }
+  mkdirSync(dirname(settingsPath), { recursive: true })
+  writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + '\n')
+  return 'added'
+}
 
 export function parseArgs(argv) {
   const o = { scope: undefined, setup: true, yes: false, help: false }

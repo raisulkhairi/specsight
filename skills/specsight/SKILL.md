@@ -46,6 +46,10 @@ Use a different language only when the developer explicitly asks for it (e.g. "w
 - **When renaming or moving a file,** update its references yourself: `doc:` in embed blocks and `#/f/<path>` links in other files. Renames done through the Explorer in the app update references automatically.
 - **Don't modify** `.specsight/.gitignore`.
 
+## Element focus
+
+A prompt may carry a **"Specsight focus"** block: the elements the developer has selected in the app, with their content, connections and line numbers. "This" or "it" in their message means those elements. Work from the block; do not read the whole canvas. To edit, read only the listed lines.
+
 ## Reading feedback from the app
 
 When the developer says "check my comments in Specsight" or "I changed it in Specsight", run:
