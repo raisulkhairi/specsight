@@ -81,6 +81,16 @@ npm run dist                                          # release/Specsight-<versi
 
 Starting the app again hands the folder to the running app instead of opening a second copy. The installed `.deb` also handles `specsight://open?dir=<path to an existing .specsight folder>` links. `npm run dist:mac` and `npm run dist:win` are configured but have not been tested, and builds are not code-signed and do not auto-update.
 
+### Terminal and Claude Code
+
+The desktop app has a terminal panel on the right: open it with the **>_** button, **View → Terminal** or Ctrl+`. It runs your shell in the project folder; **Run Claude** types `claude`, so you can sign in and ask the agent to create flows, ERDs or docs, and watch them appear in the editor. Claude Code and the `specsight` skill have to be installed already.
+
+- Copy and paste with Ctrl+Shift+C and Ctrl+Shift+V. While the panel is open and focused, app menu shortcuts are off so that Ctrl+C, Ctrl+W and Ctrl+R reach the shell.
+- Hiding the panel keeps the session; closing the window ends it (you are asked first if a program is running).
+- The terminal runs commands with your user's permissions. It is a separate view that the editor, and therefore anything a document contains, cannot reach.
+- It uses the native module `node-pty`, which needs g++, make and python3 to install from source. The browser version does not use it.
+- Checked on Linux only. `node scripts/desktop-smoke.cjs` drives the real app headlessly.
+
 ## Developing Specsight
 
 ```bash
