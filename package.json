@@ -17,7 +17,9 @@
     "build:desktop": "esbuild desktop/main.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-desktop/main.cjs --log-level=warning",
     "desktop": "npm run build:desktop && electron .",
     "dist": "npm run build && npm run build:desktop && electron-builder --linux",
-    "dist:dir": "npm run build && npm run build:desktop && electron-builder --linux --dir"
+    "dist:dir": "npm run build && npm run build:desktop && electron-builder --linux --dir",
+    "dist:mac": "npm run build && npm run build:desktop && electron-builder --mac",
+    "dist:win": "npm run build && npm run build:desktop && electron-builder --win"
   },
   "dependencies": {
     "@codemirror/lang-cpp": "6.0.3",
@@ -100,6 +102,27 @@
       "maintainer": "raisulkhairi",
       "synopsis": "Visual flows, PRDs and ERDs for Claude Code projects",
       "syncDesktopName": true
+    },
+    "protocols": [
+      {
+        "name": "Specsight",
+        "schemes": [
+          "specsight"
+        ]
+      }
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
     }
   },
   "desktopName": "specsight.desktop"
