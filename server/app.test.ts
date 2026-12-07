@@ -177,3 +177,25 @@ describe('assets', () => {
     expect((await fetch(`${url}/api/assets/evil.exe`, { method: 'PUT', body: bytes })).status).toBe(400)
   })
 })
+
+describe('editor selection', () => {
+  const select = (body: unknown) => fetch(`${url}/api/selection`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const saved = () => readFile(join(root, '.history/selection.json'), 'utf8').then(JSON.parse, () => null)
+
+  it('records and clears it', async () => {
+    expect((await select({ file: 'flows/a.canvas.json', ids: ['n1'] })).status).toBe(204)
+    expect(await saved()).toEqual({ file: 'flows/a.canvas.json', ids: ['n1'] })
+    expect((await select({ file: null, ids: [] })).status).toBe(204)
+    expect(await saved()).toBeNull()
+  })
+
+  it.each([
+    { file: '../x.canvas.json', ids: ['a'] },
+    { file: '/etc/x.canvas.json', ids: ['a'] },
+    { file: 'a.md', ids: ['a'] },
+    { file: 'a.canvas.json', ids: 'a' },
+  ])('refuses %o', async (body) => {
+    expect((await select(body)).status).toBe(400)
+    expect(await saved()).toBeNull()
+  })
+})

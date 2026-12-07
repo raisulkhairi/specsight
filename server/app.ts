@@ -1,8 +1,9 @@
 /** HTTP API for the `.specsight/` folder: file tree, file contents (version + 409), Explorer operations, images, and SSE. */
 import express, { type NextFunction, type Request, type Response } from 'express'
-import { CLIENT_HEADER, type FileEvent } from '../shared/fileApi.ts'
+import { CLIENT_HEADER, kindOf, type FileEvent } from '../shared/fileApi.ts'
 import type { FileStore } from './files.ts'
 import { isLocalRequest } from './local.ts'
+import { writeSelection } from './selection.ts'
 
 export type ServerInfo = { dir: string; project: string; version: string }
 
@@ -62,6 +63,17 @@ export function createApp({ store, info }: { store: FileStore; info: ServerInfo 
   app.put('/api/assets/:name', express.raw({ type: () => true, limit: '20mb' }), async (req, res) => {
     await store.putAsset(req.params.name, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0))
     res.status(201).end()
+  })
+
+  app.put('/api/selection', express.json(), async (req, res) => {
+    const { file, ids } = (req.body ?? {}) as { file?: unknown; ids?: unknown }
+    const inProject = (f: string) => kindOf(f) === 'canvas' && !f.startsWith('/') && !f.split(/[\\/]/).includes('..')
+    if (!Array.isArray(ids) || !ids.every((i) => typeof i === 'string') || (file !== null && (typeof file !== 'string' || !inProject(file)))) {
+      res.status(400).json({ error: 'Body must be { file: string | null, ids: string[] }, with file a canvas in this project.' })
+      return
+    }
+    await writeSelection(info.dir, file === null ? null : { file, ids })
+    res.status(204).end()
   })
 
   app.get('/api/events', (req, res) => {

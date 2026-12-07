@@ -50,7 +50,8 @@ export function attachTerminalPanel(win: BaseWindow, editor: WebContentsView, pr
     let mine: Session | null = null
     // output and exit of a replaced session are dropped
     const result = startSession({
-      cwd: projectRoot, env: process.env, cols, rows,
+      // SPECSIGHT_FOCUS_DIR turns on the Claude prompt hook in this terminal only
+      cwd: projectRoot, env: { ...process.env, SPECSIGHT_FOCUS_DIR: join(projectRoot, '.specsight') }, cols, rows,
       onData: (data) => { if (session === mine) send(CH.data, data) },
       onExit: (code) => { if (session === mine) { session = null; send(CH.exit, code) } },
     })

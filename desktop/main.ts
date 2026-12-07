@@ -13,6 +13,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { createFileStore } from '../server/files.ts'
 import { createApp } from '../server/app.ts'
 import { watchDir } from '../server/watch.ts'
+import { clearSelection } from '../server/selection.ts'
 import { filePathToHash } from '../shared/refs.ts'
 import { attachTerminalPanel, type TerminalPanel } from './terminal/panel.ts'
 import { ensureDir, listenFree, parseArgs, DEFAULT_PORT } from '../server/boot.ts'
@@ -53,6 +54,8 @@ const views = new Map<BaseWindow, { editor: WebContentsView; panel: TerminalPane
 
 async function startServer(dir: string): Promise<{ port: number; stop: () => void }> {
   await ensureDir(dir)
+  // left over from a run that did not close cleanly
+  clearSelection(dir)
   const store = createFileStore(dir)
   const { app: web, emit } = createApp({ store, info: { dir, project: basename(dirname(dir)), version } })
   const stopWatch = await watchDir(store, emit)
@@ -61,7 +64,7 @@ async function startServer(dir: string): Promise<{ port: number; stop: () => voi
   const { server, port } = await listenFree(createServer(web), DEFAULT_PORT)
   return {
     port,
-    stop: () => { stopWatch(); server.closeAllConnections(); server.close() },
+    stop: () => { stopWatch(); server.closeAllConnections(); server.close(); clearSelection(dir) },
   }
 }
 
