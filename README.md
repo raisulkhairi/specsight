@@ -43,6 +43,8 @@ Other ways:
 - [skills CLI](https://github.com/vercel-labs/skills): `npx skills add raisulkhairi/specsight --skill specsight -a claude-code` (add `-g` for global).
 - Manual: copy the `skills/specsight/` folder from this repo into `.claude/skills/`.
 
+**In the app's terminal,** Claude Code is told it runs inside Specsight, so "create a folder API" makes it in `.specsight/`, where the Explorer shows it. This uses the same hook as element focus.
+
 **Element focus.** Select elements on a canvas, then type a message to Claude Code in the app's terminal: the selected elements (content, connections, line numbers) are added to your message, so you can say "rename this" and Claude doesn't read the whole canvas. It works only with Claude Code in the app's terminal, through a `UserPromptSubmit` hook that `npx specsight-skill` adds to `.claude/settings.json` (in your project or your home folder). With the skills CLI or a manual copy, add the hook yourself:
 
 ```json

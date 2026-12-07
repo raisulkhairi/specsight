@@ -148,3 +148,10 @@ it('a copy of the hook stays silent when the project registers its own', () => {
   put(join(root, '.claude/settings.json'), '{"hooks":{"UserPromptSubmit":[{"hooks":[{"command":"node x/specsight/scripts/focus.mjs"}]}]}}')
   expect(run()).toBe('')
 })
+
+it('in the app terminal, says that folders and files belong in .specsight/, even with no selection', () => {
+  const dir = project(CANVAS, null)
+  const run = spawnSync(process.execPath, [SCRIPT], { env: { ...process.env, SPECSIGHT_FOCUS_DIR: dir, CLAUDE_PROJECT_DIR: '' }, encoding: 'utf8' })
+  expect(run.stdout).toMatch(/folder.*\.specsight\//)
+  expect(run.stdout).not.toContain('Specsight focus')
+})
