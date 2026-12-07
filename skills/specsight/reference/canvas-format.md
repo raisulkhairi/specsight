@@ -19,11 +19,11 @@ One file holds one canvas. Its path is relative to `.specsight/`, e.g. `flows/lo
 ## General rules
 
 - **Write only what's needed.** Omitted fields get defaults: colors, sizes, and the heights of tables/API/tree/sequence nodes are computed from their content.
-- **`position` can be omitted.** Nodes without a position are laid out automatically the first time the file is opened in the browser, and their positions are then saved to the file. Nodes that already have a position aren't moved. So for a new diagram, leave all positions out. If you do write positions, every node needs its own spot, sticky notes and titles too (a text node is as wide as its text: a 28px title of 50 characters is ~700px wide): two nodes at the same `position` are drawn on top of each other, and a frame without `width`/`height` stays at its small default size.
+- **`position` can be omitted.** Nodes without a position are laid out automatically the first time the file is opened in the app, and their positions are then saved to the file. Nodes that already have a position aren't moved. So for a new diagram, leave all positions out. If you do write positions, every node needs its own spot, sticky notes and titles too (a text node is as wide as its text: a 28px title of 50 characters is ~700px wide): two nodes at the same `position` are drawn on top of each other, and a frame without `width`/`height` stays at its small default size.
 - **Node ids must be unique and readable** (`start`, `login_api`, `tbl_users`). Ids are used by edges, Doc embeds (`node: login_api`), and element links.
 - **An edge** only needs `source` and `target`. Without an `id`, its id is automatically `e_<source>_<target>`.
 - **Don't write** `measured`, `selected`, `dragging`, or `internals`. Those fields belong to the editor and are dropped.
-- After the developer edits in the browser, the file is rewritten neatly (2-space indentation). It stays compact: only fields that differ from the default are written.
+- After the developer edits in the app, the file is rewritten neatly (2-space indentation). It stays compact: only fields that differ from the default are written.
 - Invalid nodes (unknown type, duplicate id) and edges to nonexistent nodes are **dropped**. Check with `specsight.sh check`.
 
 ## Shape (flowchart)
@@ -105,7 +105,7 @@ Mermaid rules:
 - **Fragments:** `alt`/`else`/`end`, `opt`, `loop`, `par`.
 - **Notes:** `Note over A,B: text`.
 
-After the developer edits a sequence in the browser, the file stores structured data (`participants`, `messages`) instead of `source`.
+After the developer edits a sequence in the app, the file stores structured data (`participants`, `messages`) instead of `source`.
 
 ## Table (ERD)
 
@@ -242,11 +242,11 @@ Use frames for architecture layers or process phases. Not needed for small diagr
 ```
 
 - **A comment with a `target`** attaches to that node.
-- **The thread** is stored in `data.thread` (`[{ "id", "text", "at", "author"? }]`). Messages without `author` were written by the developer; read them as feedback. Messages you write must have `"author": "claude"`, so they show as **Claude** (AI) in the browser, not **You**. Only `"claude"` is kept; any other value is treated as the developer.
+- **The thread** is stored in `data.thread` (`[{ "id", "text", "at", "author"? }]`). Messages without `author` were written by the developer; read them as feedback. Messages you write must have `"author": "claude"`, so they show as **Claude** (AI) in the app, not **You**. Only `"claude"` is kept; any other value is treated as the developer.
 - **Element references** inside comment text look like `@[Label](node_id)`.
 
 ## Image
 
 `{ "type": "image", "data": { "imageId": "img_abc.png", "name": "mockup.png" }, "width": 480, "height": 300 }`
 
-The image file lives at `.specsight/assets/<imageId>`. Images are usually added by the developer by pasting in the browser.
+The image file lives at `.specsight/assets/<imageId>`. Images are usually added by the developer by pasting in the app.

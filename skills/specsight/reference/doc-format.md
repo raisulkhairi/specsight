@@ -56,7 +56,7 @@ node: api_login
 See the [login flow](#/f/flows/login.canvas.json) and the [validation step](#/f/flows/login.canvas.json?node=valid).
 ```
 
-Link paths are encoded per segment; spaces are written as `%20`. Don't write `http://localhost:…` because the server port can change.
+Link paths are encoded per segment; spaces are written as `%20`. Don't write `http://localhost:…` or `http://127.0.0.1:…`: the app's port can change.
 
 ## Not supported (lost when the developer edits the Doc)
 
@@ -65,4 +65,4 @@ Link paths are encoded per segment; spaces are written as `%20`. Don't write `ht
 - Reference-style link definitions `[x]: url`
 - HTML other than the snippets above
 
-`check` flags this content as an error. If it remains, the browser shows a warning and asks for confirmation before saving. Avoid it. For images, ask the developer to paste them onto a canvas and embed the image node.
+`check` flags this content as an error. If it remains, the app shows a warning and asks for confirmation before saving. Avoid it. For images, ask the developer to paste them onto a canvas and embed the image node.

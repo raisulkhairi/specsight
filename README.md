@@ -2,9 +2,9 @@
 
 # Specsight
 
-A personal tool for developers who build projects by vibe coding: see visually whether the flows, PRDs, API contracts, ERDs, and design systems Claude produces are right. It runs on localhost and is not meant to be hosted.
+A personal tool for developers who build projects by vibe coding: see visually whether the flows, PRDs, API contracts, ERDs, and design systems Claude produces are right. It is a desktop app that works on local files; nothing is hosted.
 
-Everything is stored as files in the **`.specsight/`** folder of your project. Claude writes those files; you open Specsight in the browser to view and edit them; your edits are saved back to the same files (and tracked by git).
+Everything is stored as files in the **`.specsight/`** folder of your project. Claude writes those files; you view and edit them in the Specsight app; your edits are saved back to the same files (and tracked by git).
 
 ## Screenshots
 
@@ -36,7 +36,7 @@ The only thing your project needs is the **`specsight` skill**. Install it from 
 npx specsight-skill
 ```
 
-The installer asks whether to install the skill for this project (`./.claude/skills/`) or for all projects (`~/.claude/skills/`), then prepares the app right away so your first request to Claude doesn't have to wait for a build. Options: `-p` (project), `-g` (global), `-y` (no questions), `--no-setup` (skip app setup). To update, run `npx specsight-skill@latest` again.
+The installer asks whether to install the skill for this project (`./.claude/skills/`) or for all projects (`~/.claude/skills/`), then builds the app right away so your first request to Claude doesn't have to wait for a build. Options: `-p` (project), `-g` (global), `-y` (no questions), `--no-setup` (skip app setup). To update, run `npx specsight-skill@latest` again.
 
 Other ways:
 
@@ -45,13 +45,13 @@ Other ways:
 
 *Formerly called Specloop (and before that, Syntext).* Older projects with a `.specloop/` or `.syntext/` folder are moved to `.specsight/` automatically the first time the skill runs.
 
-**Requirements:** Claude Code, git, Node.js 20+ (22.20+ for `npx skills`), and a bash shell. Tested on Linux; macOS should work; Windows via WSL.
+**Requirements:** Claude Code, git, Node.js 20+ (22.20+ for `npx skills`), a bash shell, and a graphical desktop. The app needs g++, make and python3 for its terminal. Tested on Linux only.
 
 Then ask Claude, for example: *"create the checkout flow and its PRD in Specsight"*. The skill will:
 
 1. clone and build Specsight once into `~/.specsight/app` (requires git and Node.js 20+),
-2. start a server for this project (`http://localhost:8787`, or the next free port; the same port is reused after a restart),
-3. write files in `.specsight/`, check them, and give you a link to them.
+2. write files in `.specsight/` and check them,
+3. open the desktop app on the file it wrote.
 
 Contents of `.specsight/`:
 
@@ -61,25 +61,22 @@ Contents of `.specsight/`:
 | `**/*.md` | Docs (Markdown + canvas embeds). Format: `skills/specsight/reference/doc-format.md` |
 | `assets/` | Images pasted onto canvases |
 | `.history/` | The last 20 versions of each file, for recovering overwritten edits (not committed) |
-| `.runtime.json` | Port of the running server (not committed) |
 
-When Claude changes a file you have open, the view updates immediately. If you also have unsaved edits, the version on disk is shown and a banner above the file keeps your edits: **View diff**, **Use my edits** (overwrites the file; the overwritten version stays in `.history/`), or **Copy my edits**. Closing a tab with unsaved edits triggers a browser confirmation.
+When Claude changes a file you have open, the view updates immediately. If you also have unsaved edits, the version on disk is shown and a banner above the file keeps your edits: **View diff**, **Use my edits** (overwrites the file; the overwritten version stays in `.history/`), or **Copy my edits**. Closing a window with unsaved edits asks for confirmation.
 
 To give Claude feedback, add comments on the canvas. The **Open comments** panel below the Explorer lists every unresolved comment. Then ask Claude to *"check my comments in Specsight"*: the skill runs `feedback`, which prints the open comments and a diff of the files you changed since Claude last read them.
 
-## Desktop app (Linux, experimental)
+## Desktop app
 
-Specsight can also run as an Electron window instead of in the browser. It uses the same file server and UI; each project folder gets its own window.
+Each project folder gets its own window.
 
 ```bash
-npm run build && npm run desktop                      # opens the last project, or asks for a folder
+npm run desktop                                       # build, then open the last project or ask for a folder
 npm run desktop -- --dir /path/to/project/.specsight  # open a specific project
 npm run dist                                          # release/Specsight-<version>.AppImage and .deb
 ```
 
-**File → Open Project…** (Ctrl+O) and **Open Recent** switch projects. There is one server per folder: if one is already running (for example the skill's), the app uses it; otherwise it starts its own and writes `.runtime.json` so the skill can find it. A window that uses the skill's server stops working if that server is stopped; close and reopen the project.
-
-Starting the app again hands the folder to the running app instead of opening a second copy. The installed `.deb` also handles `specsight://open?dir=<path to an existing .specsight folder>` links. `npm run dist:mac` and `npm run dist:win` are configured but have not been tested, and builds are not code-signed and do not auto-update.
+**File → Open Project…** (Ctrl+O) and **Open Recent** switch projects. Starting the app again hands the folder to the running app instead of opening a second copy; add `--file=<path inside .specsight>` to open a specific file. The installed `.deb` also handles `specsight://open?dir=<path to an existing .specsight folder>&file=<path>` links. `npm run dist:mac` and `npm run dist:win` are configured but have not been tested, and builds are not code-signed and do not auto-update.
 
 ### Terminal and Claude Code
 
@@ -88,23 +85,20 @@ The desktop app has a terminal panel on the right: open it with the **>_** butto
 - Copy and paste with Ctrl+Shift+C and Ctrl+Shift+V. While the panel is open and focused, app menu shortcuts are off so that Ctrl+C, Ctrl+W and Ctrl+R reach the shell.
 - Hiding the panel keeps the session; closing the window ends it (you are asked first if a program is running).
 - The terminal runs commands with your user's permissions. It is a separate view that the editor, and therefore anything a document contains, cannot reach.
-- It uses the native module `node-pty`, which needs g++, make and python3 to install from source. The browser version does not use it.
+- It uses the native module `node-pty`, which needs g++, make and python3 to install from source.
 - Checked on Linux only. `node scripts/desktop-smoke.cjs` drives the real app headlessly.
 
 ## Developing Specsight
 
 ```bash
 npm install
-npm run dev        # web http://localhost:5173 + API for examples/.specsight
-npm test           # unit tests (Vitest)
+npm run desktop -- --dir "$PWD/examples/.specsight"   # build and run the app
+npm test                                              # unit tests (Vitest)
 npm run typecheck
-
-# production for a single project
-npm run build && npm start -- --dir /path/to/project/.specsight
-npm run check -- --dir /path/to/project/.specsight   # check all files
+npm run check -- --dir /path/to/project/.specsight    # check all files
 ```
 
-Server: `server/` (Express, `127.0.0.1` only). File formats: `src/lib/canvasFile.ts` and `src/lib/docMarkdown.ts`. Skill: `skills/specsight/`.
+App: `desktop/` (Electron main process and terminal). UI: `src/`. File server inside the app: `server/` (Express, `127.0.0.1` only). File formats: `src/lib/canvasFile.ts` and `src/lib/docMarkdown.ts`. Skill: `skills/specsight/`.
 
 ## Features
 - **Explorer**: a tree of the `.specsight/` folder on the left (VS Code style). Folders in the Explorer are folders on disk. Add folders, **Editor** files (`*.canvas.json`), and **Doc** files (`*.md`, rich text with a formatting toolbar; saved as Markdown) via the header buttons or right-click / ⋯. Rename, delete, and drag & drop move files on disk; embeds and links in other files are updated too. URL `#/f/<path>`. Logic in `src/lib/pathTree.ts` and `server/files.ts`
@@ -128,7 +122,7 @@ Server: `server/` (Express, `127.0.0.1` only). File formats: `src/lib/canvasFile
 - **Images**: paste (Ctrl+V) screenshots/images, image URLs, `<svg>` markup (e.g. *Copy as SVG* from Figma, Lucide/Heroicons icons), or `data:image/…` data URLs. The format follows the clipboard: *Copy as SVG* → vector image, *Copy as PNG* → PNG. Logic in `src/lib/pasteSvg.ts`. You can also drag & drop files, or use the **Uploads** tab. Images can be resized (aspect ratio locked), given rounded corners, replaced, downloaded, and connected with arrows.
 - Templates (offered when the canvas is empty), autosave to files (`.specsight/`; images in `.specsight/assets/`), PNG/JSON export (images embedded), JSON import (becomes a new canvas file)
 - **Vector SVG & PDF export**: every node is redrawn as pure SVG (no `foreignObject`/CSS/`marker`) so it can be opened & edited in Figma, Illustrator, Inkscape; code blocks keep their syntax highlighting. One-click PDF with Inter & JetBrains Mono fonts embedded (text is selectable). The *Selected only* option applies to PNG/SVG/PDF. Renderer in `src/lib/svgExport.ts`; OFL fonts in `public/fonts`
-- **Element links → reference in comments**: the *Copy element link* (🔗 icon) button in the element toolbar — or in the multi-selection toolbar for several elements at once — copies a `…/#/f/<path>?node=<id>` URL. Paste it (Ctrl+V) into a comment reply → it becomes `@Label` (stored as `@[Label](id)`) and shows as a clickable chip (struck through if the element was deleted). The link can also be opened directly in the browser to open the file & highlight the element. Links from other files are not converted. Logic in `src/lib/elementLink.ts` & `src/lib/mentions.ts`
+- **Element links → reference in comments**: the *Copy element link* (🔗 icon) button in the element toolbar — or in the multi-selection toolbar for several elements at once — copies a `…/#/f/<path>?node=<id>` URL. Paste it (Ctrl+V) into a comment reply → it becomes `@Label` (stored as `@[Label](id)`) and shows as a clickable chip (struck through if the element was deleted). Links from other files are not converted. Logic in `src/lib/elementLink.ts` & `src/lib/mentions.ts`
 
 ## Releasing
 

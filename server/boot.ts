@@ -1,12 +1,11 @@
-/** Server setup: arguments, the `.specsight/` folder, a free port, and the runtime file for the skill. */
+/** Server setup: the `--dir` argument, the `.specsight/` folder, and a free port. */
 import type { Server } from 'node:http'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
 export const DEFAULT_PORT = 8787
-export const RUNTIME_FILE = '.runtime.json'
-export const GITIGNORE = '.runtime.json\n.history/\n'
+export const GITIGNORE = '.history/\n'
 
 function flag(argv: string[], name: string): string | undefined {
   for (let i = 0; i < argv.length; i++) {
@@ -16,10 +15,8 @@ function flag(argv: string[], name: string): string | undefined {
   return undefined
 }
 
-export function parseArgs(argv: string[], env: NodeJS.ProcessEnv, cwd: string): { dir: string; port: number } {
-  const dir = flag(argv, 'dir') ?? env.SPECSIGHT_DIR ?? '.specsight'
-  const port = Number(flag(argv, 'port') ?? env.PORT ?? DEFAULT_PORT)
-  return { dir: resolve(cwd, dir), port: Number.isInteger(port) && port > 0 ? port : DEFAULT_PORT }
+export function parseArgs(argv: string[], env: NodeJS.ProcessEnv, cwd: string): { dir: string } {
+  return { dir: resolve(cwd, flag(argv, 'dir') ?? env.SPECSIGHT_DIR ?? '.specsight') }
 }
 
 export async function ensureDir(dir: string): Promise<void> {
@@ -42,17 +39,4 @@ export function listenFree(server: Server, start: number, tries = 20): Promise<{
     }
     attempt()
   })
-}
-
-export async function writeRuntime(dir: string, port: number): Promise<void> {
-  await writeFile(join(dir, RUNTIME_FILE), JSON.stringify({ port, pid: process.pid, dir }, null, 2) + '\n')
-}
-
-/** Delete the runtime file only if it belongs to this process (another server for the same folder may have overwritten it). */
-export function removeRuntime(dir: string): void {
-  const file = join(dir, RUNTIME_FILE)
-  try {
-    if ((JSON.parse(readFileSync(file, 'utf8')) as { pid?: number }).pid !== process.pid) return
-  } catch { return }
-  rmSync(file, { force: true })
 }

@@ -1,9 +1,9 @@
 /**
- * Specsight desktop (Electron): runs the same file server as `server/index.ts` inside the main process
- * and shows the UI in a window. One window + one server per `.specsight/` folder.
+ * Specsight desktop (Electron): runs the file server (`server/`) inside the main process and shows the UI in a
+ * window. One window + one server per `.specsight/` folder.
  *
- *   npm run desktop                       # asks which project folder to open
- *   npm run desktop -- --dir <project>/.specsight
+ *   npm run desktop                       # reopens the last project, or asks which folder to open
+ *   npm run desktop -- --dir <project>/.specsight [--file=<path inside .specsight>]
  */
 import { app, BaseWindow, dialog, Menu, shell, WebContentsView } from 'electron'
 import express from 'express'
@@ -13,8 +13,9 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { createFileStore } from '../server/files.ts'
 import { createApp } from '../server/app.ts'
 import { watchDir } from '../server/watch.ts'
+import { filePathToHash } from '../shared/refs.ts'
 import { attachTerminalPanel, type TerminalPanel } from './terminal/panel.ts'
-import { ensureDir, listenFree, parseArgs, removeRuntime, writeRuntime, DEFAULT_PORT, RUNTIME_FILE } from '../server/boot.ts'
+import { ensureDir, listenFree, parseArgs, DEFAULT_PORT } from '../server/boot.ts'
 
 const ROOT = app.getAppPath()
 const DIST = join(ROOT, 'dist')
@@ -47,16 +48,6 @@ const projects = new Map<string, Project>()
 /** What each window shows, for the menu. */
 const views = new Map<BaseWindow, { editor: WebContentsView; panel: TerminalPanel }>()
 
-/** Port of a Specsight server that already serves this folder (e.g. started by the Claude Code skill), or null. */
-async function findRunning(dir: string): Promise<number | null> {
-  try {
-    const { port } = JSON.parse(readFileSync(join(dir, RUNTIME_FILE), 'utf8')) as { port?: number }
-    if (!Number.isInteger(port)) return null
-    const info = (await (await fetch(`http://127.0.0.1:${port}/api/info`, { signal: AbortSignal.timeout(1500) })).json()) as { dir?: string }
-    return info.dir === dir ? port! : null
-  } catch { return null }
-}
-
 async function startServer(dir: string): Promise<{ port: number; stop: () => void }> {
   await ensureDir(dir)
   const store = createFileStore(dir)
@@ -65,19 +56,24 @@ async function startServer(dir: string): Promise<{ port: number; stop: () => voi
   web.use(express.static(DIST))
   web.use((req, res, next) => (req.method === 'GET' && !req.path.startsWith('/api/') ? res.sendFile(join(DIST, 'index.html')) : next()))
   const { server, port } = await listenFree(createServer(web), DEFAULT_PORT)
-  await writeRuntime(dir, port)
   return {
     port,
-    stop: () => { stopWatch(); removeRuntime(dir); server.closeAllConnections(); server.close() },
+    stop: () => { stopWatch(); server.closeAllConnections(); server.close() },
   }
 }
 
-async function openProject(dir: string): Promise<void> {
+/** Show the project's window (opening it first if needed), on `file` when given (a path inside `.specsight/`). */
+async function openProject(dir: string, file?: string | null): Promise<void> {
   let project = projects.get(dir)
+  const shown = project && [...project.windows][0]
+  if (shown) {
+    if (shown.isMinimized()) shown.restore()
+    shown.focus()
+    if (file) await views.get(shown)?.editor.webContents.executeJavaScript(`location.hash = ${JSON.stringify(filePathToHash(file))}`)
+    return
+  }
   if (!project) {
-    // one server per folder: use the running one instead of starting a second server whose .runtime.json would overwrite its
-    const running = await findRunning(dir)
-    const s = running ? { port: running, stop: () => {} } : await startServer(dir)
+    const s = await startServer(dir)
     project = { dir, port: s.port, windows: new Set(), stop: s.stop }
     projects.set(dir, project)
   }
@@ -128,7 +124,7 @@ async function openProject(dir: string): Promise<void> {
     panel.dispose()
     if (!win.isDestroyed()) win.destroy()
   })
-  await editor.webContents.loadURL(`http://127.0.0.1:${port}/`)
+  await editor.webContents.loadURL(`http://127.0.0.1:${port}/${file ? filePathToHash(file) : ''}`)
   editor.webContents.focus()
   rememberRecent(dir)
 }
@@ -141,9 +137,9 @@ async function pickProject(): Promise<string | null> {
   return basename(picked) === '.specsight' ? picked : join(picked, '.specsight')
 }
 
-async function open(dir: string | null) {
+async function open(dir: string | null, file?: string | null) {
   if (!dir) return
-  try { await openProject(dir) } catch (err) { dialog.showErrorBox('Specsight', `Could not open ${dir}\n\n${(err as Error).message}`) }
+  try { await openProject(dir, file) } catch (err) { dialog.showErrorBox('Specsight', `Could not open ${dir}\n\n${(err as Error).message}`) }
 }
 
 function buildMenu() {
@@ -171,6 +167,13 @@ function buildMenu() {
     ] },
     { role: 'windowMenu' },
   ]))
+}
+
+/** `--file=<path inside .specsight>` or the link's `file` parameter. */
+function fileFromArgs(argv: string[]): string | null {
+  const link = argv.find((a) => a.startsWith('specsight://'))
+  if (link) { try { return new URL(link).searchParams.get('file') } catch { return null } }
+  return argv.find((a) => a.startsWith('--file='))?.slice('--file='.length) || null
 }
 
 /**
@@ -204,11 +207,11 @@ if (!gotLock) app.quit()
 if (app.isPackaged) app.setAsDefaultProtocolClient('specsight')
 app.on('second-instance', (_e, argv, cwd) => {
   const dir = dirFromArgs(argv, cwd)
-  if (dir) void open(dir)
+  if (dir) void open(dir, fileFromArgs(argv))
   else focusAny()
 })
 // macOS delivers links here, not via argv
-app.on('open-url', (e, url) => { e.preventDefault(); const dir = dirFromArgs([url]); if (dir) void open(dir) })
+app.on('open-url', (e, url) => { e.preventDefault(); const dir = dirFromArgs([url]); if (dir) void open(dir, fileFromArgs([url])) })
 
 app.on('window-all-closed', () => app.quit())
 // `will-quit`, not `before-quit`: it fires only once every window has really closed (the user can still cancel before that)
@@ -220,7 +223,7 @@ app.on('will-quit', (e) => {
 void app.whenReady().then(async () => {
   if (!gotLock) return
   if (!existsSync(DIST)) {
-    dialog.showErrorBox('Specsight', 'The dist/ folder does not exist. Run `npm run build` first.')
+    dialog.showErrorBox('Specsight', 'The dist/ folder does not exist. Run `npm run desktop`, which builds it first.')
     app.quit()
     return
   }
@@ -229,6 +232,6 @@ void app.whenReady().then(async () => {
   const hasDir = argv.some((a) => a === '--dir' || a.startsWith('--dir=')) || !!process.env.SPECSIGHT_DIR
   // no argument: reopen the last project, or ask when there is none
   const linked = dirFromArgs(argv.filter((a) => a.startsWith('specsight://')))
-  await open(linked ?? (hasDir ? parseArgs(argv, process.env, process.cwd()).dir : loadRecent()[0] ?? await pickProject()))
+  await open(linked ?? (hasDir ? parseArgs(argv, process.env, process.cwd()).dir : loadRecent()[0] ?? await pickProject()), fileFromArgs(argv))
   if (projects.size === 0) app.quit()
 })

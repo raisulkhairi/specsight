@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Specsight: set up, run, and check Specsight for one project.
+# Specsight: set up the desktop app, open it, and check one project's files.
 #
 #   specsight.sh ensure              clone/update Specsight in ~/.specsight/app, then install & build if needed
-#   specsight.sh start [root]        run the server for <root>/.specsight (reuse a running one if any); print the URL
+#   specsight.sh open  [root] [file] open <root>/.specsight in the desktop app, on <file> (path inside .specsight/)
 #   specsight.sh check [root]        check all files in <root>/.specsight (valid JSON, embeds, Doc content)
 #   specsight.sh feedback [root]     open comments + developer changes since the last read
-#   specsight.sh stop  [root]        stop this project's server
 #
 # Optional env: SPECSIGHT_REPO (repo URL/path, default GitHub), SPECSIGHT_REF (tag/branch, default this skill's version),
 #               SPECSIGHT_HOME (default ~/.specsight)
@@ -23,8 +22,10 @@ need() { command -v "$1" >/dev/null 2>&1 || die "requires '$1' — install it an
 
 build() {
   echo "specsight: install & build in $APP …" >&2
-  (cd "$APP" && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent) >&2
+  (cd "$APP" && npm ci --no-audit --no-fund --loglevel=error && npm run build --silent && npm run build:desktop --silent) >&2
 }
+
+built() { [ -d "$APP/dist" ] && [ -d "$APP/dist-desktop" ] && [ -d "$APP/node_modules" ]; }
 
 ensure() {
   need git; need node; need npm
@@ -48,7 +49,7 @@ ensure() {
       echo "specsight: failed to fetch $REF, using the existing version" >&2
     fi
     after=$(git -C "$APP" rev-parse HEAD)
-    if [ "$before" != "$after" ] || [ ! -d "$APP/dist" ] || [ ! -d "$APP/node_modules" ]; then build; fi
+    if [ "$before" != "$after" ] || ! built; then build; fi
   fi
   echo "Specsight ready: $APP ($(cat "$HOME_DIR/app-ref" 2>/dev/null || echo '?'), $(git -C "$APP" rev-parse --short HEAD))"
 }
@@ -66,48 +67,22 @@ project_dir() {
   done
   echo "$root/.specsight"
 }
-dir_hash() { node -p 'require("crypto").createHash("sha1").update(process.argv[1]).digest("hex").slice(0, 10)' "$1"; }
-
-# port of the server currently serving this folder, or empty
-running_port() {
-  local dir="$1" rt="$1/.runtime.json"
-  [ -f "$rt" ] || return 0
-  node -e '
-    const [rt, dir] = process.argv.slice(1)
-    const { port } = JSON.parse(require("fs").readFileSync(rt, "utf8"))
-    fetch(`http://127.0.0.1:${port}/api/info`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json())
-      .then((i) => { if (i.dir === dir) console.log(port) }).catch(() => {})
-  ' "$rt" "$dir"
-}
-
-start() {
-  [ -d "$APP/dist" ] || ensure >/dev/null
-  local dir port log
+# open the desktop app; if it is already running, the new process hands the folder over to it and exits
+open_app() {
+  built || ensure >/dev/null
+  local dir file="${2:-}" log="$HOME_DIR/logs/desktop.log" pid
   dir=$(project_dir "${1:-.}")
-  port=$(running_port "$dir")
-  if [ -n "$port" ]; then echo "http://localhost:$port"; return; fi
+  [ -z "$file" ] || [ -f "$dir/$file" ] || die "no such file: $dir/$file"
   mkdir -p "$dir" "$HOME_DIR/logs"
-  rm -f "$dir/.runtime.json"
-  local id want
-  id=$(dir_hash "$dir")
-  log="$HOME_DIR/logs/$id.log"
-  # reuse this project's last port so links already shared keep working after a restart
-  mkdir -p "$HOME_DIR/ports"
-  want=$(cat "$HOME_DIR/ports/$id" 2>/dev/null || echo 8787)
-  nohup npm --prefix "$APP" start --silent -- --dir "$dir" --port "$want" >"$log" 2>&1 &
-  disown || true
-  for _ in $(seq 1 60); do
-    port=$(running_port "$dir")
-    if [ -n "$port" ]; then
-      if [ "$port" != "$want" ] && [ -f "$HOME_DIR/ports/$id" ]; then
-        echo "specsight: port $want is in use, now using $port (old links with port $want no longer work)" >&2
-      fi
-      echo "$port" >"$HOME_DIR/ports/$id"
-      echo "http://localhost:$port"; return
-    fi
-    sleep 0.25
-  done
-  die "server did not start within 15 seconds — see log: $log"
+  local args=("$APP" "--dir=$dir")
+  [ -z "$file" ] || args+=("--file=$file")
+  nohup "$APP/node_modules/.bin/electron" "${args[@]}" >"$log" 2>&1 &
+  pid=$!
+  sleep 2
+  if ! kill -0 "$pid" 2>/dev/null; then
+    wait "$pid" || die "the desktop app did not start — see log: $log"
+  fi
+  echo "specsight: opened ${file:-$dir} in the desktop app"
 }
 
 check() {
@@ -120,26 +95,10 @@ feedback() {
   npm --prefix "$APP" run --silent feedback -- --dir "$(project_dir "${1:-.}")"
 }
 
-stop() {
-  local dir rt
-  dir=$(project_dir "${1:-.}")
-  rt="$dir/.runtime.json"
-  [ -f "$rt" ] || { echo "specsight: no server is running for this project"; return; }
-  # kill only a live Specsight server for this folder: after a crash the file is stale and its pid may belong to another process
-  if [ -z "$(running_port "$dir")" ]; then
-    rm -f "$rt"
-    echo "specsight: no server is running for this project (removed a stale .runtime.json)"
-    return
-  fi
-  kill "$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).pid' "$rt")" 2>/dev/null || true
-  echo "specsight: server stopped"
-}
-
 case "${1:-}" in
   ensure) ensure ;;
-  start) start "${2:-.}" ;;
+  open) open_app "${2:-.}" "${3:-}" ;;
   check) check "${2:-.}" ;;
   feedback) feedback "${2:-.}" ;;
-  stop) stop "${2:-.}" ;;
-  *) die "usage: specsight.sh ensure | start [root] | check [root] | feedback [root] | stop [root]" ;;
+  *) die "usage: specsight.sh ensure | open [root] [file] | check [root] | feedback [root]" ;;
 esac

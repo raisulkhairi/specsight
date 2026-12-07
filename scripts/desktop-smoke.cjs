@@ -26,10 +26,11 @@ function runAll() {
     const tmp = fs.mkdtempSync(join(os.tmpdir(), 'specsight-smoke-'))
     const project = join(fs.realpathSync(tmp), 'proj')
     fs.mkdirSync(join(project, '.specsight'), { recursive: true })
+    for (const f of ['first.md', 'second doc.md']) fs.writeFileSync(join(project, '.specsight', f), `# ${f}\n`)
     const env = { ...process.env, XDG_CONFIG_HOME: join(tmp, 'cfg'), SMOKE: s.name, SMOKE_PROJECT: project, ANSWER_BUSY: String(s.busy ?? 1), ANSWER_UNSAVED: String(s.unsaved ?? 1) }
     delete env.DISPLAY
     delete env.WAYLAND_DISPLAY
-    const r = spawnSync(electron, ['--ozone-platform=headless', __filename, '--dir', join(project, '.specsight')], { env, encoding: 'utf8', timeout: 45000 })
+    const r = spawnSync(electron, ['--ozone-platform=headless', __filename, '--dir', join(project, '.specsight'), '--file=first.md'], { env, encoding: 'utf8', timeout: 45000 })
     const lines = r.stdout.split('\n').filter((l) => l.startsWith('CHECK '))
     for (const l of lines) { const [, ok, ...rest] = l.split(' '); report(ok === 'ok', `${s.name}: ${rest.join(' ')}`) }
     if (!lines.length && !s.saved) report(false, `${s.name}: no checks ran`)
@@ -86,6 +87,10 @@ function harness() {
       await type('echo "CWD=$(pwd) PID=$$"\r')
       const m = await until(/CWD=(\/\S+) PID=(\d+)/)
       check(m?.[1] === process.env.SMOKE_PROJECT, `shell starts in the project folder (${m?.[1]})`)
+      check((await js(editor, 'location.hash')) === '#/f/first.md', '--file opens that file')
+      app.emit('second-instance', {}, [`--dir=${join(process.env.SMOKE_PROJECT, '.specsight')}`, '--file=second doc.md'], process.cwd())
+      await sleep(500)
+      check((await js(editor, 'location.hash')) === '#/f/second%20doc.md' && BaseWindow.getAllWindows().length === 1, 'second launch shows the file in the same window')
       const [width] = win.getContentSize()
       const inner = await js(editor, 'innerWidth'), panelInner = await js(term, 'innerWidth')
       check(panelInner >= 320 && Math.abs(inner + panelInner - width) <= 2, `editor shrinks beside the panel (window ${width}, editor ${inner}, terminal ${panelInner})`)

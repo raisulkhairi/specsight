@@ -1,5 +1,5 @@
 /**
- * `npm run feedback -- --dir <project>/.specsight [--peek]`: what the developer did in the browser since
+ * `npm run feedback -- --dir <project>/.specsight [--peek]`: what the developer did in the app since
  * Claude last read — unresolved comments + diffs of changed files. After printing, the current state
  * is recorded as "read" (unless `--peek`). `check` records it too, so Claude's own writes
  * don't show up as changes.

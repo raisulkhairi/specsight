@@ -1,5 +1,5 @@
 /**
- * `npm run check -- --dir <project>/.specsight`: check all Specsight files the way the browser opens them.
+ * `npm run check -- --dir <project>/.specsight`: check all Specsight files the way the app opens them.
  * Errors (exit 1): broken JSON, embeds of files/elements that do not exist, Doc content that would be lost if the developer edits the Doc.
  * Warnings: normalization fixes, positioned nodes drawn on top of each other, gaps in drawn flows and crowded flows (flowGaps.ts). The resulting file state is recorded as already read by Claude (see feedback.ts).
  */
