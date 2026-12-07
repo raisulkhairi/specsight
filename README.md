@@ -71,7 +71,7 @@ To give Claude feedback, add comments on the canvas. The **Open comments** panel
 Each project folder gets its own window.
 
 ```bash
-npm run desktop                                       # build, then open the last project or ask for a folder
+npm run desktop                                       # build, then open a blank project (File > Open Project / Open Recent for others)
 npm run desktop -- --dir /path/to/project/.specsight  # open a specific project
 npm run dist                                          # release/Specsight-<version>.AppImage and .deb
 ```

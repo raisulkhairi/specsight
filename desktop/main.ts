@@ -2,7 +2,7 @@
  * Specsight desktop (Electron): runs the file server (`server/`) inside the main process and shows the UI in a
  * window. One window + one server per `.specsight/` folder.
  *
- *   npm run desktop                       # reopens the last project, or asks which folder to open
+ *   npm run desktop                       # opens a blank project; others via File > Open Project / Open Recent
  *   npm run desktop -- --dir <project>/.specsight [--file=<path inside .specsight>]
  */
 import { app, BaseWindow, dialog, Menu, shell, WebContentsView } from 'electron'
@@ -42,6 +42,9 @@ function rememberRecent(dir: string) {
   try { writeFileSync(RECENT_FILE, JSON.stringify(list, null, 2) + '\n') } catch { /* not critical */ }
   buildMenu()
 }
+
+/** What a launch without a project shows. Kept between launches, so nothing drawn in it is lost. */
+const BLANK_DIR = join(app.getPath('userData'), 'Untitled', '.specsight')
 
 type Project = { dir: string; port: number; windows: Set<BaseWindow>; stop: () => void }
 const projects = new Map<string, Project>()
@@ -230,8 +233,8 @@ void app.whenReady().then(async () => {
   buildMenu()
   const argv = process.argv.slice(app.isPackaged ? 1 : 2)
   const hasDir = argv.some((a) => a === '--dir' || a.startsWith('--dir=')) || !!process.env.SPECSIGHT_DIR
-  // no argument: reopen the last project, or ask when there is none
+  // no argument: the blank project
   const linked = dirFromArgs(argv.filter((a) => a.startsWith('specsight://')))
-  await open(linked ?? (hasDir ? parseArgs(argv, process.env, process.cwd()).dir : loadRecent()[0] ?? await pickProject()), fileFromArgs(argv))
+  await open(linked ?? (hasDir ? parseArgs(argv, process.env, process.cwd()).dir : BLANK_DIR), fileFromArgs(argv))
   if (projects.size === 0) app.quit()
 })
