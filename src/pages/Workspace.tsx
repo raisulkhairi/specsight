@@ -62,7 +62,7 @@ export function Workspace({ path, onOpen }: Props) {
 
   // "Open in Editor" from an embed in a Doc: open its canvas file, then highlight the element
   const openEmbed = useCallback((p: string, nodeId?: string) => {
-    useFocusRequest.setState({ nodeId: nodeId ?? null })
+    useFocusRequest.setState({ nodeId: nodeId ?? null, doc: p })
     onOpen(p)
   }, [onOpen])
 

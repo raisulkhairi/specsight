@@ -13,11 +13,12 @@ import { DEFAULT_EDGE_STYLE } from '../types'
 import { SHAPE_KINDS } from '../../shared/shapeKinds'
 import { DEFAULT_SEQ_COLOR, parseSequence, sequenceSize, type SequenceData } from '../../shared/sequence'
 import { tableSize } from '../../shared/erd'
-import { CODE_SIZE, FRAME_SIZE, LANE_SIZE, makeNode, POOL_TITLE_H, SHAPE_SIZE } from './nodeFactory'
+import { APICALL_SIZE, CODE_SIZE, FRAME_SIZE, LANE_SIZE, makeNode, POOL_TITLE_H, SHAPE_SIZE } from './nodeFactory'
 import { initialCodeWidth } from './codeSize'
 import { shapeSize } from './shapeSize'
 import { treeSize } from './fileTree'
 import { apiSize, responseFromHandle, statusText } from './apiContract'
+import { ANCHOR_SIZE, BORDER_SIZE, pinToImages } from './pins'
 import { pruneRefs } from './integrity'
 
 export type CanvasFile = { specsight: 1; name: string; nodes: unknown[]; edges: unknown[] }
@@ -28,9 +29,9 @@ type NodeType = AppNode['type']
 type Raw = Record<string, unknown>
 
 export const CONTENT_SIZED: ReadonlySet<NodeType> = new Set<NodeType>(['table', 'api', 'tree', 'sequence'])
-const NODE_TYPES: ReadonlySet<string> = new Set<NodeType>(['shape', 'code', 'text', 'sticky', 'image', 'arrow', 'sequence', 'frame', 'table', 'tree', 'api', 'swimlane', 'comment'])
+const NODE_TYPES: ReadonlySet<string> = new Set<NodeType>(['shape', 'code', 'text', 'sticky', 'image', 'arrow', 'sequence', 'frame', 'table', 'tree', 'api', 'swimlane', 'comment', 'anchor', 'border', 'apicall'])
 /** data keys that are always written: determine other defaults, or are the node's main content (label) */
-const IDENTITY: Partial<Record<NodeType, string[]>> = { shape: ['shape', 'label'], swimlane: ['orientation'], image: ['imageId'] }
+const IDENTITY: Partial<Record<NodeType, string[]>> = { shape: ['shape', 'label'], swimlane: ['orientation'], image: ['imageId'], apicall: ['doc', 'api', 'response', 'method', 'title', 'status'] }
 const ORIGIN = { x: 0, y: 0 }
 
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -88,6 +89,9 @@ function defaultSize(n: AppNode, width?: number): { width?: number; height?: num
     }
     case 'arrow': { const b = baseNode('arrow', n.data, n.id); return { width: b.width, height: b.height } }
     case 'image': return { width: 300, height: 200 }
+    case 'anchor': return { width: ANCHOR_SIZE, height: ANCHOR_SIZE }
+    case 'border': return BORDER_SIZE
+    case 'apicall': return APICALL_SIZE
     default: return {}
   }
 }
@@ -140,6 +144,22 @@ function mergeData(type: NodeType, base: Raw, raw: Raw, id: string, warn: (m: st
       })
       break
     }
+    case 'anchor': {
+      const at = isObj(raw.at) ? raw.at : {}
+      const x = num(at.x), y = num(at.y)
+      delete data.at
+      if (x !== undefined && y !== undefined) data.at = { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) }
+      else if (raw.on !== undefined) { warn(`Node "${id}": an anchor with "on" needs "at": { "x", "y" } between 0 and 1.`); delete data.on }
+      break
+    }
+    case 'border': {
+      const at = isObj(raw.at) ? raw.at : {}
+      const x = num(at.x), y = num(at.y), w = num(at.w), h = num(at.h)
+      delete data.at
+      if (x !== undefined && y !== undefined && w !== undefined && h !== undefined && w > 0 && h > 0) data.at = { x, y, w, h }
+      else if (raw.on !== undefined) { warn(`Node "${id}": a border with "on" needs "at": { "x", "y", "w", "h" } as fractions of the image.`); delete data.on }
+      break
+    }
     case 'sequence': {
       const source = str(raw.source)
       delete data.source
@@ -182,7 +202,7 @@ function normalizeNode(raw: unknown, index: number, seen: Set<string>, warn: (m:
   const def = node.type === 'shape' ? labelFit(node, w, !!pos) : defaultSize(node, w)
   const width = w ?? def.width
   const height = CONTENT_SIZED.has(t) ? def.height : h ?? def.height
-  return { node: { ...node, ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}) } as AppNode, placed: !!pos }
+  return { node: { ...node, ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}) } as AppNode, placed: !!pos || ((t === 'anchor' || t === 'border') && !!data.on) }
 }
 
 function normalizeEdge(raw: unknown, index: number, ids: Set<string>, used: Set<string>, warn: (m: string) => void): AppEdge | null {
@@ -230,7 +250,7 @@ export function normalizeCanvas(raw: unknown, fallbackName: string): NormalizedC
   const used = new Set<string>()
   const edges = (Array.isArray(raw.edges) ? raw.edges : []).flatMap((e, i) => normalizeEdge(e, i, seen, used, warn) ?? [])
   const pruned = pruneRefs(nodes, edges)
-  return { name: str(raw.name)?.trim() || fallbackName, nodes: pruned.nodes, edges: pruned.edges, warnings, needsLayout }
+  return { name: str(raw.name)?.trim() || fallbackName, nodes: pinToImages(pruned.nodes, pruned.nodes), edges: pruned.edges, warnings, needsLayout }
 }
 
 // ---------------------------------------------------------------- serialization

@@ -44,6 +44,11 @@ export function pruneRefs(nodes: AppNode[], edges: AppEdge[]): { nodes: AppNode[
       const { target: _gone, ...data } = n.data
       return { ...n, data }
     }
+    if ((n.type === 'anchor' || n.type === 'border') && n.data.on && !ids.has(n.data.on)) {
+      nodesChanged = true
+      const { on: _on, at: _at, ...data } = n.data
+      return { ...n, data }
+    }
     return n
   })
   const nextEdges = edges.filter((e) => ids.has(e.source) && ids.has(e.target))

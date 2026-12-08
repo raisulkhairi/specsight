@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { linkApiCall, type ApiPick, type LinkTarget } from '../lib/apiCall'
 import { addEdge, applyEdgeChanges, applyNodeChanges, type Connection, type EdgeChange, type NodeChange } from '@xyflow/react'
 import type { AppEdge, AppNode, EdgeStyle, TreeData, ApiData } from '../types'
 import { DEFAULT_EDGE_STYLE } from '../types'
@@ -13,6 +14,7 @@ import { treeSize } from '../lib/fileTree'
 import { apiSize, responseFromHandle } from '../lib/apiContract'
 import { pruneRefs, removeNodes } from '../lib/integrity'
 import { followTargets } from '../lib/comments'
+import { pinToImages } from '../lib/pins'
 import { normalizeCanvas, parseCanvasText, serializeCanvas } from '../lib/canvasFile'
 import { readFile, writeFile } from '../lib/api'
 import { decideOnExternalChange } from '../lib/sync'
@@ -96,6 +98,8 @@ type State = {
   /** change folder structure data; node height follows the row count */
   /** change the API contract; node height follows its contents */
   updateApi: (id: string, patch: Partial<ApiData>, snapshot?: boolean) => void
+  /** link a border (or nothing) to an API contract response: API call card + code block + arrows (1 undo step) */
+  linkApi: (pick: ApiPick, target: LinkTarget) => void
   updateTree: (id: string, patch: Partial<TreeData>, snapshot?: boolean) => void
   /** delete a table column along with the relations attached to it (1 undo step) */
   removeTableColumn: (id: string, columnId: string) => void
@@ -207,7 +211,7 @@ export const useDocStore = create<State>()(
           return
         }
         // comments move along with the commented element & cannot be dragged far from it
-        set((s) => ({ nodes: followTargets(s.nodes, applyNodeChanges(changes, s.nodes)) }))
+        set((s) => ({ nodes: followTargets(s.nodes, pinToImages(s.nodes, applyNodeChanges(changes, s.nodes))) }))
       },
       onEdgesChange: (changes) => {
         // edges already deleted along with their node need no further snapshot
@@ -242,11 +246,11 @@ export const useDocStore = create<State>()(
         set((s) => ({ edges: addEdge({ ...c, ...edgeDefaults, id: uid('e'), data: { ...s.connectorStyle, ...(sr ? { sourceResponse: sr } : {}), ...(tr ? { targetResponse: tr } : {}) } }, s.edges) }))
       },
       // all graph changes go through here → references to missing nodes are cleaned up
-      setGraph: (nodes, edges) => set((s) => { const r = pruneRefs(nodes, edges); return { edges: r.edges, nodes: followTargets(s.nodes, r.nodes) } }),
+      setGraph: (nodes, edges) => set((s) => { const r = pruneRefs(nodes, edges); return { edges: r.edges, nodes: followTargets(s.nodes, pinToImages(s.nodes, r.nodes)) } }),
       addNodes: (nodes) => {
         get().snapshot()
         set((s) => ({
-          nodes: [...s.nodes.map((n) => ({ ...n, selected: false })), ...nodes.map((n) => ({ ...n, selected: true }))],
+          nodes: pinToImages(s.nodes, [...s.nodes.map((n) => ({ ...n, selected: false })), ...nodes.map((n) => ({ ...n, selected: true }))]),
         }))
       },
       updateNodeData: (id, patch) => set((s) => ({
@@ -273,12 +277,18 @@ export const useDocStore = create<State>()(
         const next = arrange(nodes, nodes.filter((n) => n.selected).map((n) => n.id), op)
         if (next === nodes) return
         get().snapshot()
-        set({ nodes: next })
+        set({ nodes: pinToImages(nodes, next) })
       },
       ungroupFrames: (ids) => {
         if (!ids.length) return
         get().snapshot()
         set((s) => ({ nodes: ungroup(s.nodes, ids) }))
+      },
+      linkApi: (pick, target) => {
+        get().snapshot()
+        const s = get()
+        const r = linkApiCall(s.nodes, s.edges, pick, target, s.connectorStyle)
+        get().setGraph(r.nodes.map((n) => ({ ...n, selected: n.id === r.callId })), r.edges)
       },
       updateApi: (id, patch, snap = true) => {
         if (snap) get().snapshot()
@@ -348,7 +358,7 @@ export const useDocStore = create<State>()(
         const shift = (e: AppEdge): AppEdge => (e.data?.waypoints ? { ...e, data: { ...e.data, waypoints: e.data.waypoints.map((p) => ({ x: p.x + 40, y: p.y + 40 })) } } : e)
         const edges = cb.edges.map((e) => shift({ ...clone(e), id: uid('e'), source: map.get(e.source)!, target: map.get(e.target)!, selected: false }))
         set((s) => ({
-          nodes: [...s.nodes.map((n) => ({ ...n, selected: false })), ...nodes],
+          nodes: pinToImages(s.nodes, [...s.nodes.map((n) => ({ ...n, selected: false })), ...nodes]),
           edges: [...s.edges, ...edges],
           clipboard: { nodes: nodes.map((n) => ({ ...n, selected: false })), edges }, // the next paste shifts again
         }))

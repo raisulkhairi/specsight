@@ -103,6 +103,9 @@ export function MiniPreview({ nodes, edges }: { nodes: AppNode[]; edges: AppEdge
           )
         }
         if (n.type === 'text') return <rect key={n.id} x={x} y={y + 8} width={width * 0.9} height={14} rx={7} fill="#dfe2f1" opacity={0.7} />
+        if (n.type === 'anchor') return <circle key={n.id} cx={x + width / 2} cy={y + height / 2} r={width / 2} fill={n.data.color} />
+        if (n.type === 'apicall') return <rect key={n.id} x={x} y={y} width={width} height={height} rx={8} fill="#141823" stroke={n.data.color} strokeWidth={4} />
+        if (n.type === 'border') return <rect key={n.id} x={x} y={y} width={width} height={height} rx={4} fill="none" stroke={n.data.color} strokeWidth={4} />
         if (n.type === 'image')
           return (
             <g key={n.id}>

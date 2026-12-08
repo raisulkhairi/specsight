@@ -155,3 +155,72 @@ it('in the app terminal, says that folders and files belong in .specsight/, even
   expect(run.stdout).toMatch(/folder.*\.specsight\//)
   expect(run.stdout).not.toContain('Specsight focus')
 })
+
+const IMAGES = JSON.stringify({ nodes: [{ id: 'shot', type: 'image', data: { imageId: 'img_secret.png', name: 'screen.png' } }], edges: [] })
+
+it('with a border, gives only the cropped picture, never the original image', () => {
+  const dir = project(IMAGES, { file: FILE, ids: ['shot'], borders: [{ id: 'shot', crop: 'abc123.png' }] })
+  put(join(dir, '.history/.crops/abc123.png'), 'png')
+  const out = focusContext(dir)
+  expect(out).toContain(join(dir, '.history/.crops/abc123.png'))
+  expect(out).toContain('node `shot` (lines 1-1)')
+  expect(out).toMatch(/outside the border/i)
+  expect(out).not.toContain('img_secret')
+})
+
+it.each([
+  ['no crop', null],
+  ['missing crop file', 'abc123.png'],
+  ['crop outside its folder', '../../flows/a.canvas.json'],
+])('with a border and %s, does not fall back to the original image', (_name, crop) => {
+  const out = focusContext(project(IMAGES, { file: FILE, ids: ['shot'], borders: [{ id: 'shot', crop }] }))
+  expect(out).toMatch(/could not be prepared/)
+  expect(out).not.toContain('img_secret')
+  expect(out).not.toContain('a.canvas.json\n')
+})
+
+it('gives the crop even before the pasted image is saved to the canvas file', () => {
+  const dir = project('{"nodes":[],"edges":[]}', { file: FILE, ids: ['shot'], borders: [{ id: 'shot', crop: 'abc123.png' }] })
+  put(join(dir, '.history/.crops/abc123.png'), 'png')
+  expect(focusContext(dir)).toContain('abc123.png')
+})
+
+it('for a border element, also says what it is connected to', () => {
+  const canvas = JSON.stringify({
+    nodes: [{ id: 'img', type: 'image', data: { imageId: 'img_secret.png' } }, { id: 'b', type: 'border', data: { on: 'img' } }, { id: 'api', data: { label: 'POST /login' } }],
+    edges: [{ id: 'e', source: 'b', target: 'api', label: 'calls' }],
+  })
+  const dir = project(canvas, { file: FILE, ids: ['b'], borders: [{ id: 'b', crop: 'abc123.png' }] })
+  put(join(dir, '.history/.crops/abc123.png'), 'png')
+  const out = focusContext(dir)
+  expect(out).toContain('out: `api` "POST /login" [calls]')
+  expect(out).not.toContain('img_secret')
+})
+
+it('for a border linked to an API call, names the API, the response and the contract', () => {
+  const canvas = JSON.stringify({
+    nodes: [
+      { id: 'img', type: 'image', data: { imageId: 'img_secret.png' } }, { id: 'b', type: 'border', data: { on: 'img' } },
+      { id: 'call', type: 'apicall', data: { doc: 'API.canvas.json', api: 'svc', response: 'r1', method: 'GET', title: 'Services Content', status: 200 } },
+    ],
+    edges: [{ id: 'e', source: 'b', target: 'call' }],
+  })
+  const dir = project(canvas, { file: FILE, ids: ['b'], borders: [{ id: 'b', crop: 'abc123.png' }] })
+  put(join(dir, '.history/.crops/abc123.png'), 'png')
+  const out = focusContext(dir)
+  expect(out).toContain('out: `call` "GET Services Content → 200"')
+  expect(out).toContain('contract `svc` in .specsight/API.canvas.json')
+})
+
+it('an API call with a chosen part names that part', () => {
+  const canvas = JSON.stringify({
+    nodes: [
+      { id: 'img', type: 'image', data: { imageId: 'i.png' } }, { id: 'b', type: 'border', data: { on: 'img' } },
+      { id: 'call', type: 'apicall', data: { doc: 'API.canvas.json', api: 'gs', response: 'r1', path: 'data.services.content', method: 'POST', title: 'Global Search', status: 200 } },
+    ],
+    edges: [{ id: 'e', source: 'b', target: 'call' }],
+  })
+  const dir = project(canvas, { file: FILE, ids: ['b'], borders: [{ id: 'b', crop: 'abc123.png' }] })
+  put(join(dir, '.history/.crops/abc123.png'), 'png')
+  expect(focusContext(dir)).toContain('"POST Global Search → 200 · data.services.content"')
+})

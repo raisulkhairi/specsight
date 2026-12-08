@@ -16,7 +16,7 @@ export type Pt = { x: number; y: number }
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 export type LineKind = 'step' | 'straight' | 'curve'
 /** passable = arrows may pass through it (e.g. frame/group): it can still be an arrow endpoint, but is not an obstacle. */
-export type Rect = { id: string; x: number; y: number; w: number; h: number; shape?: string; passable?: boolean }
+export type Rect = { id: string; x: number; y: number; w: number; h: number; shape?: string; passable?: boolean; /** the node this one sits on (an anchor on an image): not an obstacle for its arrows */ host?: string }
 /**
  * sourceRow/targetRow: fixed attachment point on the left/right side at this y distance from the node's top (ERD column row).
  * waypoints: bend points set by the user (elbow line dragged manually) — the automatic route is not used.
@@ -46,6 +46,7 @@ function portRule(shape: string | undefined, side: Side, w: number, h: number): 
   switch (shape) {
     case 'decision':
     case 'connector':
+    case 'anchor':
       return point()
     case 'terminal':
       return horiz ? point() : flat
@@ -414,6 +415,7 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
   const byId = new Map(rects.map((r) => [r.id, r]))
   const solid = rects.filter((r) => !r.passable)
   const boxes = solid.map((r) => inflate(r, MARGIN))
+  const boxesFor = (s: Rect, t: Rect) => (s.host || t.host ? boxes.filter((b) => b.id !== s.host && b.id !== t.host) : boxes)
   const out = new Map<string, Route>()
   const valid = edges.filter((e) => byId.has(e.source) && byId.has(e.target) && e.source !== e.target)
 
@@ -436,7 +438,7 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
       const rs = portRule(s.shape, ss, s.w, s.h), rt = portRule(t.shape, ts, t.w, t.h)
       const ps = anchorPoint(s, ss, e.sourceRow) ?? portPoint(s, ss, 0.5, rs.kind === 'point' ? rs.inset : 0)
       const pt = anchorPoint(t, ts, e.targetRow) ?? portPoint(t, ts, 0.5, rt.kind === 'point' ? rt.inset : 0)
-      const r = astar(stubOf(s, ss, ps), ss, stubOf(t, ts, pt), OPP[ts], boxes, emptyOcc, false, pi === 0 /* wide area only for the primary candidate */)
+      const r = astar(stubOf(s, ss, ps), ss, stubOf(t, ts, pt), OPP[ts], boxesFor(s, t), emptyOcc, false, pi === 0 /* wide area only for the primary candidate */)
       if (!r) continue
       // point-type side already in use → expensive (arrows would stack)
       let c = r.cost
@@ -504,7 +506,7 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
 
     // straight line is kept if it doesn't hit other shapes
     if (e.line === 'straight') {
-      const others = boxes.filter((b) => b.id !== s.id && b.id !== t.id)
+      const others = boxesFor(s, t).filter((b) => b.id !== s.id && b.id !== t.id)
       if (!others.some((b) => segmentHitsBox(ps, pt, b))) {
         const pts = [ps, pt]
         out.set(e.id, { points: pts, path: `M${f(ps.x)} ${f(ps.y)}L${f(pt.x)} ${f(pt.y)}`, label: placeLabel(pts, e.label, solid, placed), sourceSide: ss, targetSide: ts, routed: true })
@@ -512,7 +514,7 @@ export function routeEdges(rects: Rect[], edges: EdgeIn[]): Map<string, Route> {
       }
     }
 
-    const r = astar(S, ss, E, OPP[ts], boxes, occ)
+    const r = astar(S, ss, E, OPP[ts], boxesFor(s, t), occ)
     if (!r) continue // fallback handled by the caller
     const pts = simplify([ps, ...r.pts, pt])
     occ.add(pts)

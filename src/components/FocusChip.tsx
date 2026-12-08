@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Crosshair, X } from 'lucide-react'
 import { putSelection } from '../lib/api'
-import { focusOf } from '../lib/focus'
+import { cropImage } from '../lib/cropImage'
+import { focusOf, type FocusBorder } from '../lib/focus'
 import { useDocStore } from '../store/useDocStore'
 import { usePresentation } from '../store/usePresentation'
 
@@ -11,6 +12,7 @@ export function FocusChip() {
   const presenting = usePresentation((s) => s.active)
   // strings, so moving or editing an element does not report again
   const key = useDocStore((s) => JSON.stringify(focusOf(s.nodes, s.edges).ids))
+  const bordersKey = useDocStore((s) => JSON.stringify(focusOf(s.nodes, s.edges).borders ?? []))
   const label = useDocStore((s) => focusOf(s.nodes, s.edges).label)
   /** the selection the developer switched off with × */
   const [dismissed, setDismissed] = useState<string | null>(null)
@@ -18,9 +20,17 @@ export function FocusChip() {
   const active = !presenting && key !== '[]' && dismissed !== key
 
   useEffect(() => {
-    const t = setTimeout(() => void putSelection(active ? file : null, active ? (JSON.parse(key) as string[]) : []), 150)
-    return () => clearTimeout(t)
-  }, [file, key, active])
+    let stale = false
+    const send = async () => {
+      if (!active) return putSelection(null, [])
+      const borders = JSON.parse(bordersKey) as FocusBorder[]
+      const crops = await Promise.all(borders.map(async (b) => ({ id: b.id, png: await cropImage(b.imageId, b.border) })))
+      // a newer selection was made while cropping
+      if (!stale) await putSelection(file, JSON.parse(key) as string[], crops.length ? crops : undefined)
+    }
+    const t = setTimeout(() => void send(), 150)
+    return () => { stale = true; clearTimeout(t) }
+  }, [file, key, bordersKey, active])
   useEffect(() => () => void putSelection(null, []), [])
 
   if (!active) return null

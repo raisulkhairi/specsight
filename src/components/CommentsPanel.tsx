@@ -34,7 +34,7 @@ export function CommentsPanel({ onOpen }: { onOpen: (path: string) => void }) {
   }, [paths, canvases, openPath, liveNodes])
   const total = groups.reduce((n, g) => n + g.items.length, 0)
 
-  const go = (path: string, id: string) => { useFocusRequest.setState({ nodeId: id }); onOpen(path) }
+  const go = (path: string, id: string) => { useFocusRequest.setState({ nodeId: id, doc: path }); onOpen(path) }
 
   return (
     <section className="flex max-h-[45%] shrink-0 flex-col border-t border-line" aria-label="Open comments">

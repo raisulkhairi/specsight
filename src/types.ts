@@ -17,7 +17,8 @@ export type CommentAuthor = 'user' | 'claude'
 export type CommentMsg = { id: string; text: string; at: number; editedAt?: number; author?: CommentAuthor }
 /** Comment: discussion thread, optionally attached to node `target` (pointer line to that node). */
 export type CommentData = { target?: string; resolved: boolean; thread: CommentMsg[] }
-export type ImageData = { imageId: string; name: string; radius: number }
+/** `border` = the area Claude is limited to, in fractions of the image (see lib/focusBorder.ts). */
+export type ImageData = { imageId: string; name: string; radius: number; border?: { x: number; y: number; w: number; h: number } }
 /** Frame/group: titled box; `members` = ids of direct member nodes (may be other frames → nested). */
 export type FrameData = { title: string; color: string; members: string[] }
 /** Swimlane (pool): ordered lanes; `size` = lane thickness (the last lane fills the rest), `members` = nodes in that lane. */
@@ -53,7 +54,19 @@ export type TableNodeT = Node<TableData, 'table'>
 export type TreeNodeT = Node<TreeData, 'tree'>
 export type ApiNodeT = Node<ApiData, 'api'>
 export type CommentNodeT = Node<CommentData, 'comment'>
-export type AppNode = ShapeNodeT | CodeNodeT | TextNodeT | StickyNodeT | ImageNodeT | ArrowNodeT | SequenceNodeT | FrameNodeT | SwimlaneNodeT | TableNodeT | TreeNodeT | ApiNodeT | CommentNodeT
+/** A point arrows can attach to; `on` = the image it is pinned to, `at` = the spot as fractions of that image. */
+export type AnchorData = { color: string; on?: string; at?: { x: number; y: number } }
+export type AnchorNodeT = Node<AnchorData, 'anchor'>
+/** A rectangle around part of an image: arrows attach to it, and selecting it focuses Claude on that part. */
+export type BorderData = { color: string; on?: string; at?: { x: number; y: number; w: number; h: number } }
+export type BorderNodeT = Node<BorderData, 'border'>
+/**
+ * A part of the UI calls this API and uses this response: `doc` = canvas file of the contract, `api` = its node id,
+ * `response` = the response id, `path` = the part of its body the UI uses (none = all of it). `method`/`title`/`status` mirror the contract so the card shows without loading that file.
+ */
+export type ApiCallData = { doc: string; api: string; response: string; path?: string; method: HttpMethod; title: string; status: number; color: string }
+export type ApiCallNodeT = Node<ApiCallData, 'apicall'>
+export type AppNode = ShapeNodeT | CodeNodeT | TextNodeT | StickyNodeT | ImageNodeT | ArrowNodeT | SequenceNodeT | FrameNodeT | SwimlaneNodeT | TableNodeT | TreeNodeT | ApiNodeT | CommentNodeT | AnchorNodeT | BorderNodeT | ApiCallNodeT
 /** ERD relation on an edge: cardinality + (optional) connected columns (FK → PK). */
 export type RelationData = { relation?: Cardinality; sourceColumn?: string; targetColumn?: string; optional?: boolean }
 /** Arrow attached to one API contract response (response id); its end sits on that response's status row. */

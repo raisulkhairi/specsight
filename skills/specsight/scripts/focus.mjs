@@ -2,7 +2,7 @@
 // Claude Code `UserPromptSubmit` hook: tells Claude it runs inside the Specsight app, and adds the elements selected
 // there to the prompt, so it does not have to read the whole canvas. Only speaks in the app's terminal
 // (SPECSIGHT_FOCUS_DIR). Never fails.
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -44,6 +44,7 @@ export function elementLines(text) {
 
 const labelOf = (n) => {
   const d = n?.data ?? {}
+  if (n?.type === 'apicall') return `${d.method ?? 'GET'} ${d.title ?? ''} → ${d.status ?? 200}${d.path ? ` · ${d.path}` : ''}`.replace(/\s+/g, ' ').slice(0, 120)
   const label = [d.label, d.title, d.name, d.text].find((v) => typeof v === 'string' && v.trim())
   return (label ?? n?.id ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
 }
@@ -68,15 +69,54 @@ function withIds(nodes, edges) {
 const tag = (label) => (typeof label === 'string' && label ? ` [${label}]` : '')
 
 function readSelection(dir) {
-  const { file, ids } = JSON.parse(readFileSync(resolve(dir, '.history/selection.json'), 'utf8'))
+  const { file, ids, borders } = JSON.parse(readFileSync(resolve(dir, '.history/selection.json'), 'utf8'))
   if (typeof file !== 'string' || !file.endsWith('.canvas.json') || !Array.isArray(ids)) return null
   if (!resolve(dir, file).startsWith(resolve(dir) + sep)) return null
-  return { file, ids }
+  return { file, ids, borders: Array.isArray(borders) ? borders : [] }
+}
+
+/** A border drawn on an image: only the picture inside it is handed over, never the original. */
+function borderFocus(dir, { file, borders }) {
+  let lines = []
+  let nodes = []
+  let edges = []
+  try {
+    const text = readFileSync(resolve(dir, file), 'utf8')
+    const canvas = JSON.parse(text)
+    ;({ nodes, edges } = withIds(canvas.nodes ?? [], canvas.edges ?? []))
+    lines = elementLines(text).nodes
+  } catch { /* a just pasted image may not be saved yet: the crop is enough */ }
+  const items = borders.slice(0, MAX_DETAILED).map(({ id, crop }) => {
+    const i = nodes.findIndex((n) => n.id === id)
+    // a border element's arrows say what that part is about; an image's own arrows may concern anything on it
+    const connections = nodes[i]?.type === 'border' ? edges.flatMap((e) => {
+      const other = e.source === id ? ['out', e.target] : e.target === id ? ['in', e.source] : null
+      if (!other) return []
+      const peer = nodes.find((n) => n.id === other[1]) ?? { id: other[1] }
+      // an API call names the contract it mirrors, so Claude can read the full request/response there
+      const contract = peer.type === 'apicall' && typeof peer.data?.doc === 'string' ? ` (contract \`${peer.data.api}\` in .specsight/${peer.data.doc})` : ''
+      return [`\n  ${other[0]}: \`${other[1]}\` "${labelOf(peer)}"${tag(e.label)}${contract}`]
+    }).join('') : ''
+    const node = `${nodes[i]?.type === 'border' ? 'border' : 'image'} node \`${String(id).slice(0, 80)}\`${i >= 0 ? ` (lines ${lines[i][0]}-${lines[i][1]})` : ''} in .specsight/${file}`
+    const path = typeof crop === 'string' && /^[a-f0-9]+\.png$/.test(crop) ? resolve(dir, '.history/.crops', crop) : ''
+    return path && existsSync(path)
+      ? `- Read ${path} (the area inside the border on ${node})${connections}`
+      : `- The area inside the border on ${node} could not be prepared. Ask the developer to select the image again; do not open the original image.`
+  })
+  return [
+    'Specsight focus border: the developer drew a border on an image. Their message is only about what is inside that border; "this"/"it" means it.',
+    ...items,
+    'Strict rules:',
+    '- Everything outside the border is out of scope. Do not open the original image (.specsight/assets/), and do not describe, change or suggest changes to anything outside the border.',
+    '- When changing code, change only what implements the content inside the border. Shared styles or components that would also affect things outside it: ask first.',
+    '- If the request cannot be done within the border, say so and ask instead of widening the scope.',
+  ].join('\n')
 }
 
 function build(dir) {
   const selection = readSelection(dir)
   if (!selection) return ''
+  if (selection.borders.length) return borderFocus(dir, selection)
   const text = readFileSync(resolve(dir, selection.file), 'utf8')
   const canvas = JSON.parse(text)
   const { nodes, edges } = withIds(canvas.nodes ?? [], canvas.edges ?? [])

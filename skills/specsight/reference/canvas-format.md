@@ -250,3 +250,27 @@ Use frames for architecture layers or process phases. Not needed for small diagr
 `{ "type": "image", "data": { "imageId": "img_abc.png", "name": "mockup.png" }, "width": 480, "height": 300 }`
 
 The image file lives at `.specsight/assets/<imageId>`. Images are usually added by the developer by pasting in the app.
+
+`data.border` (`{ "x", "y", "w", "h" }`, fractions of the image) is the focus border the developer drew. Keep it when editing the file.
+
+### anchor
+
+A point that arrows can start or end at, usually pinned to one spot of an image: `{ "type": "anchor", "data": { "on": "<image node id>", "at": { "x": 0.5, "y": 0.8 } } }`. `at` is a fraction of the image (0,0 = top left), so a pinned anchor needs no `position`. Connect it with a normal edge. Without `on`/`at` it is a free anchor at its `position`. `data.color` is optional.
+
+### border
+
+A rectangle around part of an image; arrows attach to its sides: `{ "type": "border", "data": { "on": "<image node id>", "at": { "x": 0.1, "y": 0.5, "w": 0.8, "h": 0.1 } } }`. `at` is the area as fractions of the image, so a pinned border needs no `position`, `width` or `height`. Without `on`/`at` it is a free rectangle. `data.color` is optional. When the developer selects a pinned border, the prompt hook gives you a picture of that area.
+
+### apicall
+
+Says which API a part of the UI calls and which response it uses. It points at an `api` contract node, which may be in another canvas file:
+
+```json
+{ "id": "call_services", "type": "apicall", "position": { "x": 480, "y": 160 },
+  "data": { "doc": "API.canvas.json", "api": "api_services_content", "response": "api_services_content_r1",
+            "method": "GET", "title": "Services Content", "status": 200 } }
+```
+
+`doc` is the contract's canvas file (path inside `.specsight/`), `api` its node id, `response` the id of one of its `responses`. Optional `path` names the one object or array of that response body the UI uses, e.g. `data.services.content`, `data.package.offers[0].bonus`, `data["odd.key"]`; leave it out when the whole body is used. `method`, `title` and `status` copy the contract and that response; the app keeps them in step. The card shows only method and title. Size is fixed (240×44).
+
+To link a border to an API the way the app does it, add three things: the `apicall` node right of the image, a `code` node right of it with `"language": "json"`, `"title": "<status> <description>"` (plus ` · <path>` when `path` is set) and the response body as `code` (only the value at `path` when set), and two edges `border → apicall → code` with `"sourceHandle": "r", "targetHandle": "l"`.

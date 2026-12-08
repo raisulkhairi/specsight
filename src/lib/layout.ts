@@ -1,3 +1,4 @@
+import { isPinned, pinToImages } from './pins'
 import { besideTarget } from './comments'
 import dagre from '@dagrejs/dagre'
 import type { AppEdge, AppNode } from '../types'
@@ -94,6 +95,16 @@ export const edgeLabelSize = (label: string) => {
  * and those frames are placed side by side below the other loose nodes.
  */
 export function autoLayout(input: AppNode[], edges: AppEdge[], direction: 'TB' | 'LR' = 'TB', opts: { packFrames?: boolean } = {}): AppNode[] {
+  const hosts = new Map(input.flatMap((n) => (isPinned(n) && input.some((i) => i.id === n.data.on) ? [[n.id, n.data.on!] as const] : [])))
+  if (!hosts.size) return layoutGraph(input, edges, direction, opts)
+  // a pinned anchor is part of its image: lay out without it, with its arrows going to the image
+  const end = (id: string) => hosts.get(id) ?? id
+  const rest = edges.map((e) => ({ ...e, source: end(e.source), target: end(e.target) })).filter((e) => e.source !== e.target)
+  const laid = new Map(layoutGraph(input.filter((n) => !hosts.has(n.id)), rest, direction, opts).map((n) => [n.id, n]))
+  return pinToImages(input, input.map((n) => laid.get(n.id) ?? n))
+}
+
+function layoutGraph(input: AppNode[], edges: AppEdge[], direction: 'TB' | 'LR', opts: { packFrames?: boolean }): AppNode[] {
   const pooled = layoutPools(input, edges)
   const { nodes, packed } = opts.packFrames ? packLooseFrames(pooled, edges) : { nodes: pooled, packed: new Set<string>() }
   const g = new dagre.graphlib.Graph({ compound: true })
@@ -256,5 +267,5 @@ export function placeUnpositioned(nodes: AppNode[], edges: AppEdge[], ids: strin
     const t = out.find((n) => n.id === c.data.target)!
     out[i] = { ...c, position: besideTarget(t, out.slice(0, i), c.id) }
   }
-  return out
+  return pinToImages(nodes, out)
 }

@@ -11,11 +11,12 @@ import { useFiles } from './store/useFiles'
 const parseHash = (): string | null => {
   // element link `…?node=<id>`: ask the Editor to highlight the element, then drop the query from the URL
   const { path, node } = splitHash(location.hash)
+  const file = hashToFilePath(path)
   if (node) {
-    useFocusRequest.setState({ nodeId: node })
+    useFocusRequest.setState({ nodeId: node, doc: file })
     history.replaceState(null, '', path || '#')
   }
-  return hashToFilePath(path)
+  return file
 }
 
 export default function App() {

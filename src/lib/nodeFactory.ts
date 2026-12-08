@@ -4,15 +4,17 @@ import { SHAPES, SHAPE_KINDS } from '../../shared/shapeKinds'
 import { uid } from './id'
 import { DEFAULT_SEQUENCE_SOURCE, DEFAULT_SEQ_COLOR, parseSequence, sequenceSize, type SequenceData } from '../../shared/sequence'
 import { apiSize, DEFAULT_API, DEFAULT_API_COLOR } from './apiContract'
-import type { ApiData } from '../types'
+import type { ApiCallData, ApiData } from '../types'
 import { DEFAULT_TREE_COLOR, DEFAULT_TREE_SOURCE, treeSize } from './fileTree'
 import { cid, DEFAULT_TABLE_COLOR, tableSize, type Column } from '../../shared/erd'
 import { commentMsg } from './comments'
+import { ANCHOR_SIZE, BORDER_SIZE } from './pins'
 import { initialCodeWidth } from './codeSize'
 
 export const SHAPE_SIZE = Object.fromEntries(SHAPE_KINDS.map((k) => [k, { width: SHAPES[k].width, height: SHAPES[k].height }])) as Record<ShapeKind, { width: number; height: number }>
 export const ARROW_PAD = 16
 export const CODE_SIZE = { width: 400, height: 240 }
+export const APICALL_SIZE = { width: 240, height: 44 }
 export const FRAME_SIZE = { width: 420, height: 300 }
 export const FRAME_COLOR = '#64748b'
 export const POOL_TITLE_H = 36
@@ -34,6 +36,9 @@ export type NewNodeSpec =
   | { kind: 'swimlane'; title?: string; color?: string; orientation?: 'horizontal' | 'vertical'; lanes?: string[] }
   /** comment: `text` = first message; height follows the content (measured by React Flow) */
   | { kind: 'comment'; target?: string; text?: string }
+  | { kind: 'anchor'; color?: string }
+  | { kind: 'border'; color?: string }
+  | { kind: 'apicall'; data?: Partial<ApiCallData> }
 
 export const IMAGE_MAX_SIDE = 480
 
@@ -110,6 +115,12 @@ export function makeNode(spec: NewNodeSpec, position: { x: number; y: number }, 
       const data = sequenceFromSpec(spec)
       return { id, type: 'sequence', position, ...sequenceSize(data), data }
     }
+    case 'anchor':
+      return { id, type: 'anchor', position, width: ANCHOR_SIZE, height: ANCHOR_SIZE, data: { color: spec.color ?? '#f43f5e' } }
+    case 'border':
+      return { id, type: 'border', position, ...BORDER_SIZE, data: { color: spec.color ?? '#f43f5e' } }
+    case 'apicall':
+      return { id, type: 'apicall', position, ...APICALL_SIZE, data: { doc: '', api: '', response: '', method: 'GET', title: '', status: 200, color: DEFAULT_API_COLOR, ...spec.data } }
     case 'comment':
       return {
         // no width/height: the node is pin-sized (measured by React Flow); the thread card floats outside the node

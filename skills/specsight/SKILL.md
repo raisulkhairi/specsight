@@ -58,6 +58,8 @@ Use a different language only when the developer explicitly asks for it (e.g. "w
 
 A prompt may carry a **"Specsight focus"** block: the elements the developer has selected in the app, with their content, connections and line numbers. "This" or "it" in their message means those elements. Work from the block; do not read the whole canvas. To edit, read only the listed lines.
 
+A **"Specsight focus border"** block means the developer drew a border on an image, or selected a border element on one. Read the cropped picture it lists and treat it as the whole scope of the message: never open the original image, and do not change or comment on anything outside the border without asking.
+
 ## Reading feedback from the app
 
 When the developer says "check my comments in Specsight" or "I changed it in Specsight", run:

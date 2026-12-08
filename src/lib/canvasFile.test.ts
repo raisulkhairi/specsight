@@ -132,6 +132,27 @@ describe('normalizeCanvas', () => {
   })
 })
 
+describe('apicall node', () => {
+  const RAW = { specsight: 1, name: 'x', nodes: [{ id: 'c', type: 'apicall', position: { x: 0, y: 0 }, data: { doc: 'API.canvas.json', api: 'api_services_content', response: 'api_services_content_r1', method: 'GET', title: 'Services Content', status: 200 } }], edges: [] }
+
+  it('reads an apicall node and keeps its reference', () => {
+    const r = normalizeCanvas(RAW, 'x')
+    expect(r.nodes[0].type).toBe('apicall')
+    expect(r.nodes[0]).toMatchObject({ width: 240, height: 44, data: { doc: 'API.canvas.json', api: 'api_services_content', response: 'api_services_content_r1', method: 'GET', title: 'Services Content', status: 200 } })
+    expect(r.warnings).toEqual([])
+  })
+
+  it('round-trips an apicall node without writing defaults', () => {
+    const out = JSON.parse(serializeCanvas(normalizeCanvas(RAW, 'x')))
+    expect(out.nodes[0]).toEqual(RAW.nodes[0])
+  })
+
+  it('keeps the chosen part of the response', () => {
+    const raw = { ...RAW, nodes: [{ ...RAW.nodes[0], data: { ...RAW.nodes[0].data, path: 'data.services.content' } }] }
+    expect(JSON.parse(serializeCanvas(normalizeCanvas(raw, 'x'))).nodes[0].data.path).toBe('data.services.content')
+  })
+})
+
 describe('serializeCanvas', () => {
   it('serialize(normalize(minimal file)) only adds position', () => {
     const c = normalizeCanvas(MIN, 'x')

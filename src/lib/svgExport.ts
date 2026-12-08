@@ -4,7 +4,8 @@
  * Illustrator, Inkscape, and converted to PDF (svg2pdf). This function is synchronous & pure:
  * arrow routes, images, code tokens, and the text measurer are supplied by the caller.
  */
-import type { AppEdge, AppNode, ArrowNodeT, CodeNodeT, EdgeStyle, FrameNodeT, ImageNodeT, SequenceNodeT, ShapeNodeT, StickyNodeT, SwimlaneNodeT, TableNodeT, TextNodeT, TreeNodeT, ApiNodeT } from '../types'
+import { isPinnable, isPinned } from './pins'
+import type { AppEdge, AppNode, ArrowNodeT, CodeNodeT, EdgeStyle, FrameNodeT, ImageNodeT, SequenceNodeT, ShapeNodeT, StickyNodeT, SwimlaneNodeT, TableNodeT, TextNodeT, TreeNodeT, ApiNodeT, ApiCallNodeT } from '../types'
 import { API, apiLayout, CODE_COLORS, highlightLine, METHOD_COLOR, statusColor, urlParts } from './apiContract'
 import { FILE_COLOR, fileKind, parseTree, TREE } from './fileTree'
 import { TABLE } from '../../shared/erd'
@@ -335,6 +336,18 @@ function renderTree(n: TreeNodeT, b: Box, c: Ctx): string {
     + textLines([count], { size: 10, weight: 400, mono: true, x: b.w - 12, top: TREE.HEAD / 2 - 8, lh: 16, color: '#6b7280', anchor: 'end' }))
 }
 
+/** API call card: method + contract title (no URL), as on the canvas. */
+function renderApiCall(n: ApiCallNodeT, b: Box, c: Ctx): string {
+  const P = 12
+  const methodF: Font = { size: 11, weight: 700, mono: true }
+  const titleF: Font = { size: 13, weight: 600 }
+  const mw = c.measure(n.data.method, methodF.size, methodF.weight, true)
+  const top = b.y + b.h / 2 - 9
+  return el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 8, fill: '#141823', stroke: '#2a3142', 'stroke-width': 1.5 })
+    + textLines([n.data.method], { ...methodF, x: b.x + P, top, lh: 18, color: METHOD_COLOR[n.data.method] ?? INK })
+    + textLines([ellipsis(n.data.title || 'API call', b.w - P * 2 - mw - 8, titleF, c.measure)], { ...titleF, x: b.x + P + mw + 8, top, lh: 18, color: INK })
+}
+
 function renderApi(n: ApiNodeT, b: Box, c: Ctx): string {
   const d = n.data
   const clip = c.uid()
@@ -586,9 +599,12 @@ function renderNode(n: AppNode, c: Ctx): string {
     case 'tree': return renderTree(n, b, c)
     case 'api': return renderApi(n, b, c)
     case 'arrow': return renderArrow(n, b)
+    case 'border': return el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 4, fill: 'none', stroke: n.data.color, 'stroke-width': 1.5 })
+    case 'anchor': return el('circle', { cx: b.x + b.w / 2, cy: b.y + b.h / 2, r: b.w / 2, fill: n.data.color })
     case 'sequence': return renderSequence(n, b, c)
     // comments = working discussion, not part of the diagram → not exported (like comments in Figma)
     case 'comment': return ''
+    case 'apicall': return renderApiCall(n, b, c)
   }
 }
 
@@ -676,7 +692,12 @@ export function buildSvg(input: SvgInput): SvgOutput | null {
   const ordered = frameFirst(nodes)
   const frames = ordered.filter(isContainer)
   const others = ordered.filter((n) => !isContainer(n))
-  const edges = input.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).map((e) => renderEdge(e, byId, input.routes, ctx)).filter((x): x is EdgeDraw => !!x)
+  const pinned = new Set(nodes.filter(isPinned).map((n) => n.id))
+  const edges = input.edges.filter((e) => ids.has(e.source) && ids.has(e.target)).flatMap((e) => {
+    const draw = renderEdge(e, byId, input.routes, ctx)
+    return draw ? [{ ...draw, above: pinned.has(e.source) || pinned.has(e.target) }] : []
+  })
+  const lines = (above: boolean) => edges.filter((e) => e.above === above).map((e) => e.line).join('')
 
   // bounds: nodes + arrow routes + arrow labels
   const boxes = [...nodes.map(boxOf), ...edges.flatMap((e) => e.bounds)]
@@ -685,10 +706,12 @@ export function buildSvg(input: SvgInput): SvgOutput | null {
   const x2 = Math.max(...boxes.map((b) => b.x + b.w)) + pad, y2 = Math.max(...boxes.map((b) => b.y + b.h)) + pad
   const width = Math.ceil(x2 - x1), height = Math.ceil(y2 - y1)
 
-  // layer order as on the canvas: frames → arrow lines → nodes → arrow labels
+  // layer order as on the canvas: frames → arrow lines → nodes → arrows of pinned elements → borders → anchors → arrow labels
   const body = frames.map((n) => renderNode(n, ctx)).join('')
-    + el('g', { id: 'edges' }, edges.map((e) => e.line).join(''))
-    + others.map((n) => renderNode(n, ctx)).join('')
+    + el('g', { id: 'edges' }, lines(false))
+    + others.filter((n) => !isPinnable(n)).map((n) => renderNode(n, ctx)).join('')
+    + (pinned.size ? el('g', { id: 'edges-on-images' }, lines(true)) : '')
+    + ['border', 'anchor'].flatMap((t) => others.filter((n) => n.type === t)).map((n) => renderNode(n, ctx)).join('')
     + el('g', { id: 'edge-labels' }, edges.map((e) => e.label).join(''))
   const bg = input.background === undefined ? BG : input.background
   const svg = `<?xml version="1.0" encoding="UTF-8"?>\n`

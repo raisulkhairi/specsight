@@ -9,7 +9,9 @@ import { EdgeStyleControls, Btn } from '../components/EdgeStyleControls'
 
 /** Find the node (not an arrow) under a flow point. */
 function nodeAt(p: { x: number; y: number }, exclude: string) {
-  const nodes = useDocStore.getState().nodes
+  // borders then anchors last, as they are drawn on top
+  const rank = (t?: string) => (t === 'anchor' ? 2 : t === 'border' ? 1 : 0)
+  const nodes = [...useDocStore.getState().nodes].sort((a, b) => rank(a.type) - rank(b.type))
   for (let i = nodes.length - 1; i >= 0; i--) {
     const n = nodes[i]
     if (n.id === exclude || n.type === 'arrow') continue

@@ -189,6 +189,22 @@ describe('editor selection', () => {
     expect(await saved()).toBeNull()
   })
 
+  it('saves the picture inside each border and removes it afterwards', async () => {
+    const png = Buffer.from('crop').toString('base64')
+    expect((await select({ file: 'a.canvas.json', ids: ['i', 'j'], borders: [{ id: 'i', png }, { id: 'j', png: null }] })).status).toBe(204)
+    const { borders } = await saved()
+    expect(borders).toEqual([{ id: 'i', crop: expect.stringMatching(/^[a-f0-9]+\.png$/) }, { id: 'j', crop: null }])
+    const crop = join(root, '.history/.crops', borders[0].crop)
+    expect(await readFile(crop, 'utf8')).toBe('crop')
+    await select({ file: null, ids: [] })
+    await expect(readFile(crop)).rejects.toThrow()
+  })
+
+  it('refuses malformed borders', async () => {
+    expect((await select({ file: 'a.canvas.json', ids: ['i'], borders: [{ id: 'i', png: 3 }] })).status).toBe(400)
+    expect((await select({ file: 'a.canvas.json', ids: ['i'], borders: 'x' })).status).toBe(400)
+  })
+
   it.each([
     { file: '../x.canvas.json', ids: ['a'] },
     { file: '/etc/x.canvas.json', ids: ['a'] },

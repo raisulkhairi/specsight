@@ -5,6 +5,7 @@ import { useDocStore } from '../store/useDocStore'
 import { routeEdges, type Rect, type Route, type EdgeIn } from '../lib/router'
 import { edgeStyleOf } from '../types'
 import { toEdgeIn } from '../lib/edgeInput'
+import { isPinnable } from '../lib/pins'
 
 /** Routing result for all edges (read by FloatingEdge & EdgeToolbar). */
 export const useRoutes = create<{ routes: Map<string, Route> }>(() => ({ routes: new Map() }))
@@ -23,7 +24,7 @@ export function EdgeRoutesComputer() {
     for (const n of s.nodeLookup.values()) {
       if (n.type === 'arrow' || !n.measured.width) continue
       const p = n.internals.positionAbsolute
-      sig += `${n.id}:${Math.round(p.x)},${Math.round(p.y)},${Math.round(n.measured.width)},${Math.round(n.measured.height ?? 0)};`
+      sig += `${n.id}:${(n.data as { on?: string }).on ?? ''}:${Math.round(p.x)},${Math.round(p.y)},${Math.round(n.measured.width)},${Math.round(n.measured.height ?? 0)};`
     }
     return sig
   })
@@ -39,7 +40,7 @@ export function EdgeRoutesComputer() {
       for (const n of store.getState().nodeLookup.values()) {
         if (n.type === 'arrow' || !n.measured.width || !n.measured.height) continue
         const p = n.internals.positionAbsolute
-        rects.push({ id: n.id, x: p.x, y: p.y, w: n.measured.width, h: n.measured.height, shape: n.type === 'shape' ? (n.data as { shape: string }).shape : n.type, passable: n.type === 'frame' || n.type === 'swimlane' })
+        rects.push({ id: n.id, x: p.x, y: p.y, w: n.measured.width, h: n.measured.height, shape: n.type === 'shape' ? (n.data as { shape: string }).shape : n.type, passable: n.type === 'frame' || n.type === 'swimlane' || isPinnable(n), host: isPinnable(n) ? (n.data as { on?: string }).on : undefined })
       }
       const { edges: docEdges, nodes: docNodes } = useDocStore.getState()
       const edges: EdgeIn[] = docEdges.map((e) => toEdgeIn(e, docNodes))

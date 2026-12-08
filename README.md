@@ -45,6 +45,10 @@ Other ways:
 
 **In the app's terminal,** Claude Code is told it runs inside Specsight, so "create a folder API" makes it in `.specsight/`, where the Explorer shows it. This uses the same hook as element focus.
 
+**Anchors.** Drag **Anchor** from the Elements panel onto an image to pin a point to that spot, then drag an arrow from the anchor's edge to any other element. The anchor stays on its spot when the image is moved or resized.
+
+**Borders.** Drag **Border** onto an image to put a rectangle around part of it, then resize it to fit. It behaves like an anchor (stays on its spot, takes arrows), and while it is selected Claude is focused on what is inside it, like the focus border below.
+
 **Element focus.** Select elements on a canvas, then type a message to Claude Code in the app's terminal: the selected elements (content, connections, line numbers) are added to your message, so you can say "rename this" and Claude doesn't read the whole canvas. It works only with Claude Code in the app's terminal, through a `UserPromptSubmit` hook that `npx specsight-skill` adds to `.claude/settings.json` (in your project or your home folder). With the skills CLI or a manual copy, add the hook yourself:
 
 ```json
@@ -52,6 +56,8 @@ Other ways:
 ```
 
 For a global install, use `$HOME` instead of `$CLAUDE_PROJECT_DIR`.
+
+**Focus border.** To point at part of a picture, such as one button in a pasted screenshot, select the image, click **Draw a focus border** in its toolbar and drag over that part. While that image is selected, your messages to Claude Code in the app's terminal carry only a cropped picture of the inside of the border, with a strict instruction to leave everything outside alone. Claude is not given the original image. This uses the same hook as element focus, so update the skill (`npx specsight-skill@latest`) to get it. The code limit is an instruction, not a sandbox.
 
 *Formerly called Specloop (and before that, Syntext).* Older projects with a `.specloop/` or `.syntext/` folder are moved to `.specsight/` automatically the first time the skill runs.
 

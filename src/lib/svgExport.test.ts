@@ -67,6 +67,14 @@ describe('sideDir', () => {
 })
 
 describe('buildSvg', () => {
+  it('draws an apicall card with method and title, without URL', () => {
+    const n = makeNode({ kind: 'apicall', data: { doc: 'API.canvas.json', api: 'a', response: 'r', method: 'GET', title: 'Services Content', status: 200 } }, { x: 0, y: 0 }, 'c')
+    const s = buildSvg({ nodes: [n], edges: [] })!.svg
+    expect(s).toContain('>GET<')
+    expect(s).toContain('Services Content')
+    expect(s).not.toContain('/content/v1/services')
+  })
+
   it('all node kinds: valid XML, pure vector, escaped text', () => {
     const { nodes, edges } = everyKind()
     const out = buildSvg({ nodes, edges, images: { img1: 'data:image/png;base64,AAAA' }, code: { c: [[{ text: 'const', color: '#bb9af7' }, { text: ' x = 1 < 2', color: '#c0caf5' }], [], [{ text: '  return x', color: '#c0caf5' }]] } })!

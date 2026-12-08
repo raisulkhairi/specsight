@@ -19,3 +19,21 @@ it('one edge: its label, else its ends', () => {
 it('several: nodes then edges, counted', () => {
   expect(focusOf([shape('a', 'A', true)], [edge('e1', true)])).toEqual({ ids: ['a', 'e1'], label: '2 elements' })
 })
+
+const border = { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }
+const image = (id: string, selected = true) => ({ id, type: 'image', selected, position: { x: 0, y: 0 }, data: { imageId: `${id}.png`, name: `${id}.png`, radius: 0, border } }) as AppNode
+
+it('a bordered image narrows the focus to its border', () => {
+  expect(focusOf([image('a'), shape('s', 'S', true)], [edge('e1', true)]))
+    .toEqual({ ids: ['a'], label: 'a.png, inside border only', borders: [{ id: 'a', imageId: 'a.png', border }] })
+})
+it('an unselected bordered image does not count', () => {
+  expect(focusOf([image('a', false), shape('s', 'S', true)], [])).toEqual({ ids: ['s'], label: 'S' })
+})
+
+it('a selected border element focuses Claude on that part of its image', () => {
+  const el = { id: 'b', type: 'border', selected: true, position: { x: 0, y: 0 }, data: { color: '#000', on: 'a', at: border } } as AppNode
+  expect(focusOf([image('a', false), el], [])).toEqual({ ids: ['b'], label: 'Border, inside border only', borders: [{ id: 'b', imageId: 'a.png', border }] })
+  const free = { ...el, data: { color: '#000' } } as AppNode
+  expect(focusOf([free], [])).toEqual({ ids: ['b'], label: 'Border' })
+})

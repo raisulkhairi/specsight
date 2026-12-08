@@ -3,7 +3,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { CLIENT_HEADER, kindOf, type FileEvent } from '../shared/fileApi.ts'
 import type { FileStore } from './files.ts'
 import { isLocalRequest } from './local.ts'
-import { writeSelection } from './selection.ts'
+import { writeSelection, type Selection } from './selection.ts'
 
 export type ServerInfo = { dir: string; project: string; version: string }
 
@@ -65,14 +65,22 @@ export function createApp({ store, info }: { store: FileStore; info: ServerInfo 
     res.status(201).end()
   })
 
-  app.put('/api/selection', express.json(), async (req, res) => {
-    const { file, ids } = (req.body ?? {}) as { file?: unknown; ids?: unknown }
+  app.put('/api/selection', express.json({ limit: '30mb' }), async (req, res) => {
+    const { file, ids, borders } = (req.body ?? {}) as { file?: unknown; ids?: unknown; borders?: unknown }
+    const isBorder = (b: unknown) => {
+      const { id, png } = (b ?? {}) as { id?: unknown; png?: unknown }
+      return typeof id === 'string' && (png === null || typeof png === 'string')
+    }
     const inProject = (f: string) => kindOf(f) === 'canvas' && !f.startsWith('/') && !f.split(/[\\/]/).includes('..')
     if (!Array.isArray(ids) || !ids.every((i) => typeof i === 'string') || (file !== null && (typeof file !== 'string' || !inProject(file)))) {
       res.status(400).json({ error: 'Body must be { file: string | null, ids: string[] }, with file a canvas in this project.' })
       return
     }
-    await writeSelection(info.dir, file === null ? null : { file, ids })
+    if (borders !== undefined && !(Array.isArray(borders) && borders.every(isBorder))) {
+      res.status(400).json({ error: 'borders must be { id: string, png: string | null }[].' })
+      return
+    }
+    await writeSelection(info.dir, file === null ? null : { file, ids, borders: borders as Selection['borders'] })
     res.status(204).end()
   })
 

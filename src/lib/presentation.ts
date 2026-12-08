@@ -42,6 +42,9 @@ export function nodeLabel(n: AppNode): string {
     case 'api': return n.data.title || `${n.data.method} ${n.data.url}`
     case 'tree': return n.data.title || 'Folder structure'
     case 'arrow': return 'Arrow'
+    case 'anchor': return 'Anchor'
+    case 'border': return 'Border'
+    case 'apicall': return n.data.title ? `${n.data.method} ${n.data.title}` : 'API call'
     case 'comment': return n.data.thread[0]?.text.split('\n')[0].slice(0, 60) || 'Comment'
   }
 }

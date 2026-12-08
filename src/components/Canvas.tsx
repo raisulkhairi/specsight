@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { focusViewport } from '../lib/focusView'
+import { ApiCallNode } from '../nodes/ApiCallNode'
 import {
   Background, BackgroundVariant, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, useNodesInitialized, useReactFlow,
   type EdgeTypes, type NodeTypes,
@@ -9,6 +11,9 @@ import { CodeNode } from '../nodes/CodeNode'
 import { StickyNode, TextNode } from '../nodes/TextNode'
 import { FloatingEdge, useEdgeLabelEdit } from '../nodes/FloatingEdge'
 import { ImageNode } from '../nodes/ImageNode'
+import { AnchorNode } from '../nodes/AnchorNode'
+import { BorderNode } from '../nodes/BorderNode'
+import { isPinnable, isPinned } from '../lib/pins'
 import { ArrowNode } from '../nodes/ArrowNode'
 import { SequenceNode } from '../nodes/SequenceNode'
 import { FrameNode } from '../nodes/FrameNode'
@@ -27,14 +32,14 @@ import { dataUrlToFile, extractSvgMarkup, svgMarkupToFile } from '../lib/pasteSv
 import { toast } from './Toast'
 import { EdgeToolbar } from './EdgeToolbar'
 import { EdgeRoutesComputer } from './EdgeRoutes'
-import { makeNode, type NewNodeSpec } from '../lib/nodeFactory'
+import { makeNode, nodeSize, type NewNodeSpec } from '../lib/nodeFactory'
 import { detectMermaid } from '../../shared/mermaid'
 import { looksLikeSql } from '../../shared/erd'
 import { useMermaidImport } from '../lib/useMermaidImport'
 import { useFocusRequest } from '../lib/embedContext'
 import type { AppNode } from '../types'
 
-const nodeTypes: NodeTypes = { shape: ShapeNode, code: CodeNode, text: TextNode, sticky: StickyNode, image: ImageNode, arrow: ArrowNode, sequence: SequenceNode, frame: FrameNode, swimlane: SwimlaneNode, table: TableNode, tree: TreeNode, api: ApiNode, comment: CommentNode }
+const nodeTypes: NodeTypes = { shape: ShapeNode, code: CodeNode, text: TextNode, sticky: StickyNode, image: ImageNode, arrow: ArrowNode, sequence: SequenceNode, frame: FrameNode, swimlane: SwimlaneNode, table: TableNode, tree: TreeNode, api: ApiNode, comment: CommentNode, anchor: AnchorNode, border: BorderNode, apicall: ApiCallNode }
 const edgeTypes: EdgeTypes = { floating: FloatingEdge }
 const defaultEdgeOptions = { type: 'floating', markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18, color: '#8b93a7' } }
 
@@ -69,20 +74,28 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
   const onNodesChange = useDocStore((s) => s.onNodesChange)
   const onEdgesChange = useDocStore((s) => s.onEdgesChange)
   const onConnect = useDocStore((s) => s.onConnect)
-  const { screenToFlowPosition, fitView } = useReactFlow()
+  const { screenToFlowPosition, setViewport } = useReactFlow()
   // opened from an embed in a Doc → select the element & move the camera to it
   const focusId = useFocusRequest((s) => s.nodeId)
+  const focusDoc = useFocusRequest((s) => s.doc)
+  const currentId = useDocStore((s) => s.currentId)
   const initialized = useNodesInitialized()
   useEffect(() => {
-    if (!focusId || !initialized) return
-    useFocusRequest.setState({ nodeId: null })
+    // a request for another file waits for that file's canvas (this one is about to close)
+    if (!focusId || !initialized || (focusDoc && focusDoc !== currentId)) return
+    useFocusRequest.setState({ nodeId: null, doc: null })
     const st = useDocStore.getState()
-    if (!st.nodes.some((n) => n.id === focusId)) return
+    const target = st.nodes.find((n) => n.id === focusId)
+    if (!target) return
     useDocStore.setState({ nodes: st.nodes.map((n) => ({ ...n, selected: n.id === focusId }) as AppNode) })
-    // wait for the canvas's initial fitView to finish
-    const t = setTimeout(() => fitView({ nodes: [{ id: focusId }], padding: 0.35, maxZoom: 1, duration: 400 }), 60)
-    return () => clearTimeout(t)
-  }, [focusId, initialized, fitView])
+    // wait for the canvas's initial fitView to finish. No cleanup: clearing nodeId above re-runs this effect,
+    // and cancelling the timer then would leave the camera where it was
+    setTimeout(() => {
+      const box = document.querySelector('.react-flow')?.getBoundingClientRect()
+      if (!box) return
+      void setViewport(focusViewport({ ...target.position, ...nodeSize(target) }, box), { duration: 400 })
+    }, 60)
+  }, [focusId, focusDoc, currentId, initialized, setViewport])
   const pointer = useRef<{ x: number; y: number } | null>(null) // last cursor position on the canvas (screen)
   const importMermaidText = useMermaidImport()
   // frames render first with a low zIndex → always behind their contents, even when selected
@@ -98,7 +111,11 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
       const base = isContainer(n) ? { ...n, zIndex: n.selected ? -2000 : -1000 }
         // comment: pin above all elements so its thread card floats; size follows the pin
         // (old comments were saved with width 300 → dropped)
-        : n.type === 'comment' ? { ...n, width: undefined, height: undefined, zIndex: 1000 }
+        : n.type === 'comment' ? { ...n, width: undefined, height: undefined, zIndex: 1004 }
+        // above a selected image and the arrows pinned there (React Flow adds 1000 to a selected node);
+        // anchors above borders, so one inside a border can still be picked
+        : n.type === 'border' ? { ...n, zIndex: n.selected ? 2 : 1002 }
+        : n.type === 'anchor' ? { ...n, zIndex: n.selected ? 3 : 1003 }
         : n
       if (!presenting) return base
       // current / past / future for nodes in the flow; frames & other nodes (code, notes) as context
@@ -106,10 +123,17 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
       return { ...base, className: `pres-${cls}` }
     })
   }, [nodes, presenting, presSteps, nodeState])
-  const shownEdges = useMemo(
-    () => (presenting ? edges.map((e) => ({ ...e, className: `pres-${edgeState.get(e.id) ?? 'future'}` })) : edges),
-    [edges, presenting, edgeState],
-  )
+  // arrows of an anchor or border on an image are lifted above the image, or it would hide them;
+  // arrows of the selected elements too, so their flow is not hidden under other arrows and nodes
+  const pinnedKey = nodes.filter(isPinned).map((n) => n.id).join(' ')
+  const selectedKey = nodes.filter((n) => n.selected).map((n) => n.id).join(' ')
+  const shownEdges = useMemo(() => {
+    const lift = new Set([...pinnedKey.split(' '), ...selectedKey.split(' ')].filter(Boolean))
+    const lifted = edges.map((e) => (lift.has(e.source) || lift.has(e.target) ? { ...e, zIndex: 1001 } : e))
+    return presenting ? lifted.map((e) => ({ ...e, className: `pres-${edgeState.get(e.id) ?? 'future'}` })) : lifted
+  }, [edges, presenting, edgeState, pinnedKey, selectedKey])
+  // anchors and borders have to land exactly on a part of a picture: no 8px grid while they are the selection
+  const freeSnap = nodes.some((n) => n.selected) && nodes.every((n) => !n.selected || isPinnable(n))
   /** start position of dragged frames & their members (members move as far as their frame) */
   const groupDrag = useRef<{ frames: Map<string, { x: number; y: number }>; members: Map<string, { x: number; y: number; frame: string }> } | null>(null)
 
@@ -294,7 +318,7 @@ export function Canvas({ tool = 'select' }: { tool?: 'select' | 'hand' }) {
       panOnDrag={tool === 'hand' || presenting ? true : [1, 2]}
       panOnScroll
       zoomOnPinch
-      snapToGrid
+      snapToGrid={!freeSnap}
       snapGrid={[8, 8]}
       minZoom={0.1}
       maxZoom={3}

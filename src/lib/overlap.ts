@@ -6,7 +6,7 @@
 import type { AppNode } from '../types'
 import { nodeSize } from './nodeFactory'
 
-const SKIP: ReadonlySet<string> = new Set(['frame', 'swimlane', 'arrow', 'comment'])
+const SKIP: ReadonlySet<string> = new Set(['frame', 'swimlane', 'arrow', 'comment', 'anchor', 'border'])
 
 function box(n: AppNode): { x1: number; y1: number; x2: number; y2: number } {
   let { width, height } = nodeSize(n)

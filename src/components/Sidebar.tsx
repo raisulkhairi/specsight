@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
-import { Code2, ImagePlus, MessageSquare, Search, StickyNote } from 'lucide-react'
+import { Code2, ImagePlus, MessageSquare, Search, StickyNote, Webhook } from 'lucide-react'
+import { ApiCallPicker } from './ApiCallPicker'
 import { DEFAULT_TREE_COLOR } from '../lib/fileTree'
 import { makeNode, type NewNodeSpec } from '../lib/nodeFactory'
 import { useDocStore } from '../store/useDocStore'
@@ -11,7 +12,8 @@ import { ShapeSvg } from '../lib/ShapeSvg'
 import { addImagesToCanvas, imageFiles } from '../lib/insertImages'
 import { SequencePreview } from '../lib/SequencePreview'
 
-type Tile = { spec: NewNodeSpec; name: string; preview: React.ReactNode }
+/** `pick`: click-only, the element needs a choice first (API call) */
+type Tile = { spec: NewNodeSpec; name: string; preview: React.ReactNode; pick?: boolean }
 
 /** Flowchart shape tiles from the central definition (shared/shapeKinds.ts). Only the basic shapes are shown;
  * advanced shapes can still be rendered (old documents, Mermaid import) but are not offered in the UI. */
@@ -75,7 +77,10 @@ const apiPreview = (
   </svg>
 )
 const OTHER_TILES: Tile[] = [
+  { spec: { kind: 'border' }, name: 'Border', preview: <div className="h-6 w-11 rounded-sm border-2 border-rose-500" /> },
+  { spec: { kind: 'anchor' }, name: 'Anchor', preview: <div className="h-2.5 w-2.5 rounded-full bg-rose-500" /> },
   { spec: { kind: 'api' }, name: 'API Contract', preview: apiPreview },
+  { spec: { kind: 'apicall' }, name: 'API Call', pick: true, preview: <div className="flex items-center gap-1 rounded-md border border-blue-500/70 bg-[#141823] px-2 py-1 font-mono text-[10px]"><span className="font-bold text-emerald-500">GET</span><Webhook size={11} className="text-blue-400" /></div> },
   { spec: { kind: 'tree' }, name: 'Folder structure', preview: treePreview },
   { spec: { kind: 'code' }, name: 'Code Block', preview: <div className="flex items-center gap-1 rounded-md border border-violet/70 bg-[#141823] px-2 py-1 font-mono text-[10px] text-violet-soft"><Code2 size={11} />code</div> },
   { spec: { kind: 'frame' }, name: 'Frame / Group', preview: <div className="relative h-8 w-12 rounded-md border-2 border-dashed border-slate-400/70 bg-slate-400/10"><span className="absolute left-1 top-0.5 h-1.5 w-5 rounded-sm bg-slate-400/60" /></div> },
@@ -114,6 +119,7 @@ export function Sidebar() {
   const [q, setQ] = useState('')
   const { screenToFlowPosition } = useReactFlow()
   const cs = useDocStore((s) => s.connectorStyle)
+  const [picking, setPicking] = useState(false)
 
   const viewCenter = () => {
     const el = document.querySelector('.react-flow')?.getBoundingClientRect()
@@ -152,10 +158,10 @@ export function Sidebar() {
                 {tiles.map((t) => (
                   <button
                     key={t.name}
-                    draggable
-                    title={t.spec.kind === 'shape' ? SHAPES[t.spec.shape].hint : t.spec.kind === 'sequence' ? 'Interactions between actors/systems ordered in time. Select it, then click the </> icon to edit as Mermaid text.' : t.spec.kind === 'table' ? 'Database table. Drag from the dot at the edge of a column row to a column in another table to create an FK → PK relation. Paste SQL CREATE TABLE to import a schema.' : t.spec.kind === 'swimlane' ? 'A flow across roles/departments. Drop a node onto a lane band to put it in; drag the line between lanes to resize them.' : t.spec.kind === 'api' ? 'API endpoint contract: method, URL, headers, query, request body, and response per status (200, 400, …). Double-click to edit; copy as cURL or Markdown.' : t.spec.kind === 'tree' ? 'Folder & file tree. Double-click its content to write with indentation (names ending in / = folder, # for comments). Paste the output of the tree command straight onto the canvas.' : t.spec.kind === 'frame' ? 'A titled group box. Nodes dropped into it move together with the frame. Or select several nodes, then press Ctrl+G.' : t.name}
+                    draggable={!t.pick}
+                    title={t.spec.kind === 'apicall' ? 'Says which API and response a part of the UI uses. Select a border and click Link API, or click here.' : t.spec.kind === 'border' ? 'A rectangle around part of a picture. Drop it on an image to pin it there, connect arrows to it, and select it to focus Claude on that part.' : t.spec.kind === 'anchor' ? 'A point to hang arrows on. Drag it onto an image to pin it to that spot, then drag an arrow from its edge to another element.' : t.spec.kind === 'shape' ? SHAPES[t.spec.shape].hint : t.spec.kind === 'sequence' ? 'Interactions between actors/systems ordered in time. Select it, then click the </> icon to edit as Mermaid text.' : t.spec.kind === 'table' ? 'Database table. Drag from the dot at the edge of a column row to a column in another table to create an FK → PK relation. Paste SQL CREATE TABLE to import a schema.' : t.spec.kind === 'swimlane' ? 'A flow across roles/departments. Drop a node onto a lane band to put it in; drag the line between lanes to resize them.' : t.spec.kind === 'api' ? 'API endpoint contract: method, URL, headers, query, request body, and response per status (200, 400, …). Double-click to edit; copy as cURL or Markdown.' : t.spec.kind === 'tree' ? 'Folder & file tree. Double-click its content to write with indentation (names ending in / = folder, # for comments). Paste the output of the tree command straight onto the canvas.' : t.spec.kind === 'frame' ? 'A titled group box. Nodes dropped into it move together with the frame. Or select several nodes, then press Ctrl+G.' : t.name}
                     onDragStart={(e) => { e.dataTransfer.setData(DND_MIME, JSON.stringify(t.spec)); e.dataTransfer.effectAllowed = 'move' }}
-                    onClick={() => addAtCenter(t.spec)}
+                    onClick={() => (t.pick ? setPicking(true) : addAtCenter(t.spec))}
                     className="group flex h-[80px] cursor-grab flex-col items-center justify-center gap-2 rounded-xl border border-line bg-card/60 px-1 transition hover:border-violet/60 hover:bg-card active:cursor-grabbing"
                   >
                     <div className="flex h-9 items-center">{t.preview}</div>
@@ -191,6 +197,7 @@ export function Sidebar() {
           </section>
         )}
       </div>
+      {picking && <ApiCallPicker onClose={() => setPicking(false)} onPick={(p) => { setPicking(false); useDocStore.getState().linkApi(p, { at: viewCenter() }) }} />}
     </aside>
   )
 }

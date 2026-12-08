@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Code2, FolderTree, Frame, Image, MessageSquare, Rows3, Shapes, StickyNote, Table2, Type, Webhook, type LucideIcon } from 'lucide-react'
+import { ArrowRightLeft, CircleDot, SquareDashed, Code2, FolderTree, Frame, Image, MessageSquare, Rows3, Shapes, StickyNote, Table2, Type, Webhook, type LucideIcon } from 'lucide-react'
 import { useReactFlow } from '@xyflow/react'
 import { useDocStore } from '../store/useDocStore'
 import type { AppNode } from '../types'
@@ -9,7 +9,7 @@ import { TYPE_LABEL } from '../lib/embed'
 
 export const TYPE_ICON: Record<AppNode['type'], LucideIcon> = {
   shape: Shapes, code: Code2, text: Type, sticky: StickyNote, image: Image, arrow: ArrowRightLeft, sequence: ArrowRightLeft,
-  frame: Frame, swimlane: Rows3, table: Table2, tree: FolderTree, api: Webhook, comment: MessageSquare,
+  frame: Frame, swimlane: Rows3, table: Table2, tree: FolderTree, api: Webhook, comment: MessageSquare, anchor: CircleDot, border: SquareDashed, apicall: Webhook,
 }
 
 /** Select an element on the canvas and pan the camera to it. */

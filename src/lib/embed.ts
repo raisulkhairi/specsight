@@ -28,7 +28,7 @@ export function parseEmbed(body: string): EmbedRef | null {
 
 export const TYPE_LABEL: Record<AppNode['type'], string> = {
   api: 'API contract', tree: 'Folder structure', table: 'ERD table', sequence: 'Sequence diagram', swimlane: 'Swimlane',
-  frame: 'Frame / group', code: 'Code block', shape: 'Shape', text: 'Text', sticky: 'Sticky note', image: 'Image', arrow: 'Arrow', comment: 'Comment',
+  frame: 'Frame / group', code: 'Code block', shape: 'Shape', text: 'Text', sticky: 'Sticky note', image: 'Image', arrow: 'Arrow', comment: 'Comment', anchor: 'Anchor', border: 'Border', apicall: 'API call',
 }
 /** display order in the picker: "document" elements first, small shapes last */
 const ORDER: AppNode['type'][] = ['api', 'tree', 'table', 'sequence', 'swimlane', 'frame', 'code', 'image', 'sticky', 'text', 'shape']
@@ -37,7 +37,7 @@ export type EmbedItem = { node: AppNode; label: string; type: string }
 /** Elements of a canvas that can be embedded (free arrows & comments cannot). */
 export function embeddable(nodes: AppNode[]): EmbedItem[] {
   return nodes
-    .filter((n) => n.type !== 'arrow' && n.type !== 'comment')
+    .filter((n) => n.type !== 'arrow' && n.type !== 'comment' && n.type !== 'anchor' && n.type !== 'border' && n.type !== 'apicall')
     .map((n) => ({ node: n, label: flat(nodeLabel(n)) || TYPE_LABEL[n.type], type: TYPE_LABEL[n.type] }))
     .sort((a, b) => ORDER.indexOf(a.node.type) - ORDER.indexOf(b.node.type) || a.label.localeCompare(b.label))
 }

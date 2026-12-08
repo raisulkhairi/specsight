@@ -25,8 +25,9 @@ export function nodeAtPoint(nodes: AppNode[], p: { x: number; y: number }, exclu
     return p.x >= n.position.x && p.x <= n.position.x + width && p.y >= n.position.y && p.y <= n.position.y + height
   }
   const candidates = nodes.filter((n) => connectable(n) && !exclude.includes(n.id) && hit(n))
-  // last node = topmost; regular elements before containers
-  return [...candidates].reverse().sort((a, b) => Number(isContainer(a)) - Number(isContainer(b)))[0] ?? null
+  // last node = topmost; anchors and borders (always drawn on top) first, containers last
+  const rank = (n: AppNode) => (n.type === 'anchor' ? 0 : n.type === 'border' ? 1 : isContainer(n) ? 3 : 2)
+  return [...candidates].reverse().sort((a, b) => rank(a) - rank(b))[0] ?? null
 }
 
 /** `col:<id>:l` → { column }, `res:<id>:r` → { response } */

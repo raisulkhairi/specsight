@@ -1,9 +1,11 @@
-import { memo, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { NodeResizer, type NodeProps } from '@xyflow/react'
-import { Download, ImageOff, Replace, SquareRoundCorner } from 'lucide-react'
+import { Download, ImageOff, Replace, SquareDashedMousePointer, SquareRoundCorner, SquareX } from 'lucide-react'
 import type { ImageNodeT } from '../types'
 import { useDocStore } from '../store/useDocStore'
 import { saveImage, useImageUrl } from '../lib/imageStore'
+import { cleanBorder } from '../lib/focusBorder'
+import { BorderLayer } from './BorderLayer'
 import { Handles } from './Handles'
 import { FloatingToolbar, IconBtn } from '../components/FloatingToolbar'
 import { toast } from '../components/Toast'
@@ -14,6 +16,16 @@ function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNod
   const [broken, setBroken] = useState<string | null>(null)
   const url = src && broken !== src ? src : null
   const fileRef = useRef<HTMLInputElement>(null)
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null)
+  const [drawing, setDrawing] = useState(false)
+  if (drawing && !selected) setDrawing(false)
+  const border = cleanBorder(data.border)
+  useEffect(() => {
+    if (!drawing) return
+    const cancel = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawing(false) }
+    window.addEventListener('keydown', cancel)
+    return () => window.removeEventListener('keydown', cancel)
+  }, [drawing])
   const set = (patch: Record<string, unknown>) => {
     const st = useDocStore.getState()
     st.snapshot()
@@ -29,7 +41,7 @@ function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNod
       // keep the width, adjust the height to the new image's aspect ratio
       const w = width ?? 300
       st.setGraph(
-        st.nodes.map((n) => (n.id === id ? ({ ...n, height: Math.round((w * meta.height) / meta.width), data: { ...n.data, imageId: meta.id, name: meta.name } } as typeof n) : n)),
+        st.nodes.map((n) => (n.id === id ? ({ ...n, height: Math.round((w * meta.height) / meta.width), data: { ...n.data, imageId: meta.id, name: meta.name, border: undefined } } as typeof n) : n)),
         st.edges,
       )
     } catch (err) {
@@ -48,6 +60,10 @@ function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNod
   return (
     <>
       <FloatingToolbar id={id} selected={selected}>
+        <IconBtn title="Draw a focus border: Claude only looks at what is inside it" onClick={() => setDrawing((d) => !d)} className={drawing || border ? 'text-violet-soft' : ''}>
+          <SquareDashedMousePointer size={14} />
+        </IconBtn>
+        {border && <IconBtn title="Remove focus border" onClick={() => set({ border: undefined })}><SquareX size={14} /></IconBtn>}
         <IconBtn title={data.radius ? 'Sharp corners' : 'Rounded corners'} onClick={() => set({ radius: data.radius ? 0 : 12 })} className={data.radius ? 'text-violet-soft' : ''}>
           <SquareRoundCorner size={14} />
         </IconBtn>
@@ -69,8 +85,11 @@ function ImageNodeImpl({ id, data, selected, width, height }: NodeProps<ImageNod
             <div><ImageOff className="mx-auto mb-1" size={20} />Image not found</div>
           </div>
         )}
-        {url && <img src={url} alt={data.name} draggable={false} onError={() => setBroken(url)} className="pointer-events-none h-full w-full select-none object-cover" />}
-        {selected && url && (
+        {url && <img src={url} alt={data.name} draggable={false} onError={() => setBroken(url)} onLoad={(e) => setNatural({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} className="pointer-events-none h-full w-full select-none object-cover" />}
+        {url && natural && (border || drawing) && (
+          <BorderLayer box={{ width: width ?? 300, height: height ?? 200 }} image={natural} border={border} drawing={drawing} onDraw={(b) => { set({ border: b }); setDrawing(false) }} />
+        )}
+        {selected && url && !drawing && (
           <div className="absolute bottom-2 left-2 max-w-[90%] truncate rounded-md bg-black/70 px-2 py-0.5 font-mono text-[10.5px] text-white/90 backdrop-blur">
             {data.name} · {Math.round(width ?? 0)}×{Math.round(height ?? 0)}
           </div>

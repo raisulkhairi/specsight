@@ -64,6 +64,16 @@ body {
 /* Free arrows: the node box does not catch clicks, only the line does */
 .react-flow__node-arrow { pointer-events: none !important; }
 .react-flow__node-arrow .arrow-hit { pointer-events: stroke; cursor: move; }
+/* an anchor is tiny: small handles pushed just outside it, so the whole circle stays draggable */
+.react-flow__node-anchor .react-flow__handle { width: 5px; height: 5px; min-width: 0; min-height: 0; border-width: 1px; }
+.react-flow__node-anchor .react-flow__handle::after { display: none; }
+.react-flow__node-anchor .react-flow__handle-top { margin-top: -3px; }
+.react-flow__node-anchor .react-flow__handle-right { margin-right: -3px; }
+.react-flow__node-anchor .react-flow__handle-bottom { margin-bottom: -3px; }
+.react-flow__node-anchor .react-flow__handle-left { margin-left: -3px; }
+.react-flow__node-anchor.selected:not(:hover) .react-flow__handle { opacity: 0; }
+/* the resize lines are 1px: give a border's sides a wider grip, for changing only its width or height */
+.react-flow__node-border .react-flow__resize-control.line::after { content: ''; position: absolute; inset: -5px; }
 .react-flow__node-arrow .react-flow__handle { display: none; }
 /* a swimlane is not a target for new arrows; its handles only exist so old arrows to the pool still render */
 .react-flow__node-swimlane .react-flow__handle { opacity: 0 !important; pointer-events: none !important; }

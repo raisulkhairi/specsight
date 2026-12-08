@@ -29,6 +29,14 @@ function setWaypoints(id: string, waypoints: Pt[] | undefined) {
   }))
 }
 
+/**
+ * Endpoint knobs sit on a node's edge, on top of its handle, so they must stay above every node: selected nodes are
+ * raised by 1000. Underneath, dragging an end would start a new arrow from the handle.
+ */
+const KNOB_Z = 2001
+/** Same height as the lines Canvas lifts above images (labels paint later, so they win the tie), below borders, anchors and comments. */
+const LABEL_Z = 1001
+
 /** Arrow whose label is being edited (opened by double-clicking the arrow). */
 export const useEdgeLabelEdit = create<{ id: string | null }>(() => ({ id: null }))
 
@@ -83,8 +91,10 @@ export function FloatingEdge({ id, source, target, label, selected, data }: Edge
     return () => root.classList.remove('reconnecting')
   }, [dragging])
   if (!s || !t) return null
-  // arrow currently being presented: violet + flow animation
-  const style = pres === 'current' ? { ...edgeStyleOf(data), color: '#a78bfa', animated: true } : edgeStyleOf(data)
+  // arrow currently being presented: violet + flow animation. An arrow of the selected element (or the selected arrow)
+  // flows too, so where it goes can be followed even where arrows overlap
+  const linked = !pres && (selected || !!s.selected || !!t.selected)
+  const style = pres === 'current' ? { ...edgeStyleOf(data), color: '#a78bfa', animated: true } : linked ? { ...edgeStyleOf(data), animated: true } : edgeStyleOf(data)
   // route from the router (avoids shapes); falls back to a simple line when not yet available
   let path: string, lx: number, ly: number
   let ends: [{ x: number; y: number }, string, { x: number; y: number }, string]
@@ -224,7 +234,7 @@ export function FloatingEdge({ id, source, target, label, selected, data }: Edge
             onPointerUp={endDrag}
             onPointerCancel={() => setDrag(null)}
             className="group/knob nodrag nopan absolute grid h-6 w-6 cursor-grab place-items-center active:cursor-grabbing"
-            style={{ transform: `translate(-50%, -50%) translate(${(drag?.end === end ? drag.p : pt).x}px, ${(drag?.end === end ? drag.p : pt).y}px)`, pointerEvents: 'all', zIndex: 5 }}
+            style={{ transform: `translate(-50%, -50%) translate(${(drag?.end === end ? drag.p : pt).x}px, ${(drag?.end === end ? drag.p : pt).y}px)`, pointerEvents: 'all', zIndex: KNOB_Z }}
           >
             <span className={`h-3 w-3 rounded-full border-2 border-violet-soft transition-transform group-hover/knob:scale-125 ${drag?.end === end ? 'scale-125 bg-violet-soft' : 'bg-transparent'}`} />
           </div>
@@ -232,7 +242,7 @@ export function FloatingEdge({ id, source, target, label, selected, data }: Edge
         <div
           className="nodrag nopan absolute transition-opacity duration-300"
           data-edge-id={id}
-          style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: 'all', opacity: pres === 'future' ? 0.15 : pres === 'past' ? 0.6 : 1 }}
+          style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: 'all', zIndex: LABEL_Z, opacity: pres === 'future' ? 0.15 : pres === 'past' ? 0.6 : 1 }}
         >
           {/* label only shown when it has content, or is being added (double-click the arrow) */}
           {text || editingLabel ? (
