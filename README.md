@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/banners/github/product-1280x640.png" alt="Specsight" width="100%"></p>
+<p align="center"><img src="assets/banners/specsight.svg" alt="/specsight" width="100%"></p>
 
 # Specsight
 

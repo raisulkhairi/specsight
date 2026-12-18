@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="/specsight">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#161b2e"/>
+    </linearGradient>
+    <linearGradient id="txt" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1280" y2="0" spreadMethod="reflect">
+      <stop offset="0" stop-color="#7ee787"/>
+      <stop offset="0.5" stop-color="#58c4dc"/>
+      <stop offset="1" stop-color="#7ee787"/>
+      <animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="1280 0" dur="4s" repeatCount="indefinite"/>
+    </linearGradient>
+    <clipPath id="type">
+      <rect x="352.5" y="60" height="200" width="0">
+        <animate attributeName="width" dur="6.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.0250;0.0500;0.0750;0.1000;0.1250;0.1500;0.1750;0.2000;0.2250;0.2500;0.8417;0.8500;0.8583;0.8667;0.8750;0.8833;0.8917;0.9000;0.9083;0.9167" values="0;57.5;115;172.5;230;287.5;345;402.5;460;517.5;575;517.5;460;402.5;345;287.5;230;172.5;115;57.5;0"/>
+      </rect>
+    </clipPath>
+  </defs>
+  <rect width="1280" height="320" rx="20" fill="url(#bg)"/>
+  <text x="352.5" y="160" dominant-baseline="central" textLength="575" lengthAdjust="spacingAndGlyphs" clip-path="url(#type)"
+        font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"
+        font-size="96" font-weight="700" fill="url(#txt)">/specsight</text>
+  <rect x="358.5" y="112" width="8" height="96" rx="2" fill="#7ee787">
+    <animate attributeName="x" dur="6.0s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.0250;0.0500;0.0750;0.1000;0.1250;0.1500;0.1750;0.2000;0.2250;0.2500;0.8417;0.8500;0.8583;0.8667;0.8750;0.8833;0.8917;0.9000;0.9083;0.9167" values="358.5;416;473.5;531;588.5;646;703.5;761;818.5;876;933.5;876;818.5;761;703.5;646;588.5;531;473.5;416;358.5"/>
+    <animate attributeName="opacity" values="1;0;1" keyTimes="0;0.5;1" calcMode="discrete" dur="1s" repeatCount="indefinite"/>
+  </rect>
+</svg>
